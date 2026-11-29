@@ -4,6 +4,9 @@ This module parses ``<Routine>`` elements and their logic bodies:
 
 - Ladder routines (``Type=\"RLL\"``) via ``RLLContent/Rung``.
 - Structured Text routines (``Type=\"ST\"``) via ``STContent/Line``.
+- Function Block Diagram (``FBD``) and Sequential Function Chart (``SFC``)
+  routines via :attr:`Routine.fbd` / :attr:`Routine.sfc`, read-only views from
+  :mod:`py_l5x.parsers.fbd` and :mod:`py_l5x.parsers.sfc`.
 
 The same XML shape is used under both ``Programs/Program/Routines`` and
 ``AddOnInstructionDefinitions/AddOnInstructionDefinition/Routines``, so this
@@ -31,6 +34,7 @@ from py_l5x.parsers.base import (
     int_attr,
     str_attr,
 )
+from py_l5x.parsers.fbd import FBDContent
 from py_l5x.parsers.names import validate_new_name
 from py_l5x.parsers.schema import (
     insert_child,
@@ -38,6 +42,7 @@ from py_l5x.parsers.schema import (
     new_cdata_element,
     remove_child,
 )
+from py_l5x.parsers.sfc import SFCContent
 from py_l5x.parsers.utils import cdata_text
 
 _ST_COMMENT_RE = re.compile(
@@ -229,6 +234,28 @@ class Routine(BaseElement):
             A list of ``StLine`` objects.
         """
         return [StLine(el) for el in self._element.findall("STContent/Line")]
+
+    @property
+    def fbd(self) -> FBDContent | None:
+        """The Function Block Diagram content of an FBD routine.
+
+        Returns:
+            An :class:`~py_l5x.parsers.fbd.FBDContent` view, or ``None`` when
+            the routine has no ``<FBDContent>`` (any non-FBD routine).
+        """
+        content = self._element.find("FBDContent")
+        return FBDContent(content) if content is not None else None
+
+    @property
+    def sfc(self) -> SFCContent | None:
+        """The Sequential Function Chart content of an SFC routine.
+
+        Returns:
+            An :class:`~py_l5x.parsers.sfc.SFCContent` view, or ``None`` when
+            the routine has no ``<SFCContent>`` (any non-SFC routine).
+        """
+        content = self._element.find("SFCContent")
+        return SFCContent(content) if content is not None else None
 
     @property
     def st_code(self) -> str:

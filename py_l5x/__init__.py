@@ -53,6 +53,24 @@ from py_l5x.parsers.aoi import (
 )
 from py_l5x.parsers.controller import ControllerInfo
 from py_l5x.parsers.datatype import DataType, DataTypeMember
+from py_l5x.parsers.diagram import Attachment, DiagramElement, TextBox
+from py_l5x.parsers.fbd import (
+    FBDGSV,
+    FBDJSR,
+    FBDRET,
+    FBDSBR,
+    FBDSSV,
+    FBDAddOnInstruction,
+    FBDBlock,
+    FBDContent,
+    FBDFunction,
+    FBDInputConnector,
+    FBDInputRef,
+    FBDOutputConnector,
+    FBDOutputRef,
+    FBDSheet,
+    FBDWire,
+)
 from py_l5x.parsers.module import Module, ModuleTagRef, ModuleTagsView
 from py_l5x.parsers.program import Program
 from py_l5x.parsers.project import Project, ProjectTagsView
@@ -60,6 +78,20 @@ from py_l5x.parsers.routine import (
     ProtectedRoutine,
     ProtectedRoutinesCollection,
     Routine,
+    Rung,
+    StLine,
+)
+from py_l5x.parsers.sfc import (
+    SFCAction,
+    SFCBranch,
+    SFCContent,
+    SFCLeg,
+    SFCLink,
+    SFCSbrRet,
+    SFCStBlock,
+    SFCStep,
+    SFCStop,
+    SFCTransition,
 )
 from py_l5x.parsers.tag import (
     AliasTag,
@@ -93,6 +125,34 @@ from py_l5x.parsers.tag import (
 from py_l5x.parsers.task import Task
 
 __all__ = [
+    "Attachment",
+    "DiagramElement",
+    "TextBox",
+    "FBDAddOnInstruction",
+    "FBDBlock",
+    "FBDContent",
+    "FBDFunction",
+    "FBDGSV",
+    "FBDInputConnector",
+    "FBDInputRef",
+    "FBDJSR",
+    "FBDOutputConnector",
+    "FBDOutputRef",
+    "FBDRET",
+    "FBDSBR",
+    "FBDSheet",
+    "FBDSSV",
+    "FBDWire",
+    "SFCAction",
+    "SFCBranch",
+    "SFCContent",
+    "SFCLeg",
+    "SFCLink",
+    "SFCSbrRet",
+    "SFCStBlock",
+    "SFCStep",
+    "SFCStop",
+    "SFCTransition",
     "AOISpec",
     "AOIDefinition",
     "AOILocalArrayTag",
@@ -152,6 +212,8 @@ __all__ = [
     "ProtectedRoutinesCollection",
     "Routine",
     "RoutineSpec",
+    "Rung",
+    "StLine",
     "RungSpec",
     "StringNode",
     "StringTag",
