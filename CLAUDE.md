@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-`py_l5x` parses Rockwell Studio 5000 Logix Designer `.L5X` exports (full projects and single-component exports) into a typed Python object model. It uses only the standard library (`xml.etree.ElementTree`) and has no runtime dependencies. It requires Python >= 3.12 (it uses PEP 695 generics such as `class XmlField[T]`). It is read-only today, but write-back is on the roadmap (see below). The README is the user-facing API reference; update it when public behavior changes.
+`py_l5x` parses Rockwell Studio 5000 Logix Designer `.L5X` exports (full projects and single-component exports) into a typed Python object model. It uses only the standard library (`xml.etree.ElementTree`) and has no runtime dependencies. It requires Python >= 3.12 (it uses PEP 695 generics such as `class XmlField[T]`). It reads and writes L5X (write support is described below). The README is the user-facing API reference; update it when public behavior changes.
 
 ## Commands
 
@@ -40,6 +40,8 @@ Tests load real exports from `tests/fixtures/` (`example.L5X` is the main full p
 - [atomic_types.py](py_l5x/parsers/atomic_types.py) holds the atomic type table and the Logix literal parsing (radix prefixes, two's complement, ASCII literals, TIME/LTIME/DT/LDT).
 
 **AOIs** ([py_l5x/parsers/aoi.py](py_l5x/parsers/aoi.py)): parameters and local tags reuse the tag node classes through parallel typed families (`AOIParameter*Tag`, `AOILocal*Tag`) that share `_RootMetadataMixin` with `Tag`. `aoi.py` imports `tag.py` at runtime, so `tag.py` may reference AOI types only under `TYPE_CHECKING`. Avoid adding new import cycles between these modules.
+
+**FBD and SFC** ([py_l5x/parsers/diagram.py](py_l5x/parsers/diagram.py), [fbd.py](py_l5x/parsers/fbd.py), [sfc.py](py_l5x/parsers/sfc.py)): `Routine.fbd` / `Routine.sfc` return read-only views (`FBDContent`, `SFCContent`, `None` for other routine types). `diagram.py` holds the shared `DiagramElement` / `TextBox` / `Attachment`; element IDs are unique per routine and wires/links refer to them. Fields are writable, but there are no structural edits. `Function`/`GSV`/`SSV`/`JSR`/`SBR`/`RET` (FBD) and `Stop`/`SbrRet`/presets (SFC) come only from the XSD and are not verified against real exports. The text rendering behind `Routine.as_text()` / `comments` / `logic` lives in private helpers at the bottom of `fbd.py` and `sfc.py`. For specs, graphical routines are carried as raw XML text in `RoutineSpec.content`, copied verbatim and parsed back by `_parse_content` in `py_l5x/build/aoi.py`. AOIs can hold RLL, ST and FBD but not SFC.
 
 Public API: everything users import is re-exported in [py_l5x/__init__.py](py_l5x/__init__.py) and listed in `__all__`. Add new public classes there.
 

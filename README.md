@@ -9,7 +9,7 @@ Both **full project exports** (a full PLC project) and **component exports** (a 
 > [!NOTE]
 > Studio 5000 versions up to v38 supported. Version below v30 are untested but should largely work similarly so long as the limitations of older versions are kept in mind.
 >
-> Ladder Logic and Structured Text are currently the only supported languages for routine logic.
+> All four IEC 61131-3 languages that Logix supports for routines are readable: Ladder Logic, Structured Text, Function Block Diagram and Sequential Function Chart. Ladder and Structured Text are the most thoroughly exercised; see [Known Limitations](#known-limitations).
 
 **Related Projects**
 
@@ -55,9 +55,10 @@ Project('Example_PLC')
   Firmware:     37.11
   Data Types:   9
   Modules:      17
-  AOIs:         6
-  Controller Tags: 9
-  Programs:     7
+  AOIs:         8
+  Protected AOIs: 1
+  Controller Tags: 35
+  Programs:     17
   Tasks:        4
 ```
 
@@ -80,7 +81,9 @@ Project
 │   ├── tags            → TagsCollection        (program-local, keyed by name)
 │   ├── routines        → RoutinesCollection    (keyed by name)
 │   │   ├── rungs       → list[Rung]            (RLL routines)
-│   │   └── st_lines    → list[StLine]          (ST routines)
+│   │   ├── st_lines    → list[StLine]          (ST routines)
+│   │   ├── fbd         → FBDContent | None     (FBD routines)
+│   │   └── sfc         → SFCContent | None     (SFC routines)
 │   └── protected_routines → ProtectedRoutinesCollection (source-protected routines)
 └── tasks               → TasksCollection       (keyed by name)
 ```
@@ -121,12 +124,22 @@ for name in project.programs:
 ```
 
 ```bash
+Add_Cream_M2
+Add_Egg_M2
+Add_Milk_M2
+Add_Sugar_M2
+Agitate_M2
 AnotherProgram
 EventProgram
+Heat_M2
 MainProgram
 PeriodicProgram
+ProcessSimulation
+Recipe_Ops
 Robot
 SafetyProgram
+SFC_GearChange
+TankLevel
 Unscheduled
 ```
 
@@ -246,14 +259,40 @@ for name, tag in project.controller_tags.items():
 ```
 
 ```bash
+Add_Cream_M2 PHASE Base
+Add_Egg_M2 PHASE Base
+Add_Milk_M2 PHASE Base
+Add_Sugar_M2 PHASE Base
+Agitate_M2 PHASE Base
+aixs0_MSF MOTION_INSTRUCTION Base
 ALLOWABLE_ALARMS robotAlarmCode Base
+axis0 AXIS_VIRTUAL Base
+axis0_axis1_MAG MOTION_INSTRUCTION Base
+axis0_MSO MOTION_INSTRUCTION Base
+axis1 AXIS_VIRTUAL Base
+axis1_MAJ MOTION_INSTRUCTION Base
+axis1_MSF MOTION_INSTRUCTION Base
+axis1_MSO MOTION_INSTRUCTION Base
 consumed_tag DINT Consumed
+FlowIntoTank REAL Base
 fromNormal_reset BOOL Base
+gear SFC_STEP Base
+gear_ratio REAL Base
+Heat_M2 PHASE Base
+Increment_ratio_up SFC_STEP Base
+input_0  Alias
+input_1  Alias
+input_2  Alias
+LoopCount DINT Base
+MAX_COUNT DINT Base
 message_data DINT Base
 message_tag MESSAGE Base
+Move_Speed DINT Base
+output BOOL Base
 produced_tag DINT Produced
 ServosMotionGroup MOTION_GROUP Base
 testServo AXIS_CIP_DRIVE Base
+timer TIMER Base
 toSafety_reset BOOL Base
 ```
 
@@ -687,14 +726,19 @@ Programs:
 MainProgram
 AnotherProgram
 Robot
+SFC_GearChange
+Add_Cream_M2
+Add_Egg_M2
+Add_Milk_M2
+Add_Sugar_M2
+Agitate_M2
+Heat_M2
+Recipe_Ops
 ```
 
 ## Programs, Routines, and Rungs
 
-Programs are the main organizational units for logic in the controller. Each program contains local tags and one or more routines. Routines are where the actual logic lives — either in **ladder rung** format (RLL, relay ladder logic) or **structured text** (ST). A rung is a single line of ladder logic with contacts, coils, and logic blocks.
-
-> [!NOTE]
-> At this time, only Ladder Logic and Structured Text are supported. Support for other program types is not currently planned unless requested.
+Programs are the main organizational units for logic in the controller. Each program contains local tags and one or more routines. Routines are where the actual logic lives — in one of four languages: **ladder rungs** (RLL, relay ladder logic), **structured text** (ST), **function block diagrams** (FBD) or **sequential function charts** (SFC). A rung is a single line of ladder logic with contacts, coils, and logic blocks.
 
 Program can be found under `project.programs` or under their respective tasks:
 
@@ -705,15 +749,25 @@ print(project.tasks["MainTask"].programs)
 
 ```bash
 ProgramsCollection([
+    'Add_Cream_M2',
+    'Add_Egg_M2',
+    'Add_Milk_M2',
+    'Add_Sugar_M2',
+    'Agitate_M2',
     'AnotherProgram',
     'EventProgram',
+    'Heat_M2',
     'MainProgram',
     'PeriodicProgram',
+    'ProcessSimulation',
+    'Recipe_Ops',
     'Robot',
     'SafetyProgram',
+    'SFC_GearChange',
+    'TankLevel',
     'Unscheduled'
 ])
-_ScheduledPrograms(['MainProgram', 'AnotherProgram', 'Robot'])
+_ScheduledPrograms(['MainProgram', 'AnotherProgram', 'Robot', 'SFC_GearChange', 'Add_Cream_M2', 'Add_Egg_M2', 'Add_Milk_M2', 'Add_Sugar_M2', 'Agitate_M2', 'Heat_M2', 'Recipe_Ops'])
 ```
 
 Every program names it's main routine (the entry point) with the `main_routine_name` property:
@@ -724,12 +778,22 @@ for prog_name, prog in project.programs.items():
 ```
 
 ```bash
+Add_Cream_M2 - 
+Add_Egg_M2 - 
+Add_Milk_M2 - 
+Add_Sugar_M2 - 
+Agitate_M2 - 
 AnotherProgram - Main
 EventProgram - Main
+Heat_M2 - 
 MainProgram - MainRoutine
 PeriodicProgram - main
+ProcessSimulation - MainLD
+Recipe_Ops - MainRoutine
 Robot - Main
 SafetyProgram - Main
+SFC_GearChange - SimpleMotion
+TankLevel - MainRoutine
 Unscheduled - Main
 ```
 
@@ -790,9 +854,171 @@ for line in st_rtn.st_lines[:3]:
 2
 ```
 
+### Function Block Diagram
+
+FBD routines expose their content through `Routine.fbd`, an `FBDContent` (`None` for any other routine type). A routine is a list of **sheets**; every drawn element has an `id_` that is unique across the whole routine, and wires refer to those IDs.
+
+```python
+fbd = project.programs["ProcessSimulation"].routines["MainFBD"].fbd
+```
+
+```python
+print(fbd)
+print(fbd.sheet_size, fbd.sheet_orientation)
+for sheet in fbd.sheets:
+    print(sheet, sheet.description, len(sheet.elements))
+```
+
+```bash
+FBDContent(sheets=2)
+Tabloid - 11 x 17 in Landscape
+FBDSheet(1) Level_control_and_simulation 9
+FBDSheet(2) Agitator_control 4
+```
+
+Each sheet has typed lists of its elements (`input_refs`, `output_refs`, `input_connectors`, `output_connectors`, `blocks`, `functions`, `aoi_blocks`, `gsvs`, `ssvs`, `jsrs`, `sbrs`, `rets` and `text_boxes`), or `elements` for all of them in document order. Sheet connectors (`ICon` / `OCon`) pair up by `name` across sheets.
+
+```python
+sheet = fbd.sheets[0]
+print(sheet.input_refs)
+print(sheet.output_connectors)
+print(sheet.blocks[:3])
+```
+
+```bash
+[FBDInputRef('FlowIntoTank', id=0)]
+[FBDOutputConnector('TankLevel', id=1)]
+[FBDBlock('ADD', operand='ADD_01', id=2), FBDBlock('DEDT', operand='DEDT_01', id=3), FBDBlock('HLL', operand='HLL_01', id=4)]
+```
+
+Blocks expose their instruction `type_`, backing tag `operand`, the `visible_pins` and any array operands. Add-On Instruction blocks (`aoi_blocks`) have a `name`, an `operand` and `visible_pins` as well:
+
+```python
+pide = fbd.element(7)  # IDs are unique across sheets
+print(pide.type_, pide.operand, pide.hide_desc)
+print(pide.visible_pins[:4])
+print(fbd.element(3).arrays)  # array parameter -> tag
+
+tank = project.programs["TankLevel"].routines["MainRoutine"].fbd
+for aoi_block in tank.sheets[0].aoi_blocks:
+    print(aoi_block.name, aoi_block.operand, aoi_block.visible_pins)
+```
+
+```bash
+PIDE LevelController False
+['PV', 'SPProg', 'SPCascade', 'RatioProg']
+{'StorageArray': 'DEDT_01array'}
+LoopSimulation LoopSimulation_01 ['LoopOutput', 'SimulatedPV', 'DeadtimeInv']
+TankLevelSimulation TankLevelSimulation_01 ['FlowIntoTank', 'FlowOutOfTank', 'TankLevel']
+```
+
+Wires (`sheet.wires` or `fbd.wires` for every sheet) have `from_id`, `from_param`, `to_id` and `to_param`. A param is `None` when that end is a reference or connector rather than a block pin, and `feedback` is true for a feedback wire:
+
+```python
+for wire in sheet.wires[:3] + sheet.wires[-2:]:
+    print(wire, wire.feedback, wire.from_param)
+```
+
+```bash
+Wire(0 -> 8.SourceA) False None
+Wire(2.Dest -> 4.In) False Dest
+Wire(3.Out -> 5.In) False Out
+FeedbackWire(4.Out -> 2.SourceB) True Out
+FeedbackWire(7.CVEU -> 3.In) True CVEU
+```
+
+`operands()` lists every tag the diagram references (block operands, array operands, AOI arguments and so on, duplicates removed, numeric literals such as `Operand="20"` left out) and `instructions()` lists the instructions it uses:
+
+```python
+print(fbd.operands())
+print(fbd.instructions())
+```
+
+```bash
+['FlowIntoTank', 'ADD_01', 'DEDT_01', 'DEDT_01array', 'HLL_01', 'LDLG_01', 'MUL_01', 'LevelController', 'SUB_01', 'TankAgitator', 'GRT_01']
+['ADD', 'DEDT', 'HLL', 'LDLG', 'MUL', 'PIDE', 'SUB', 'D2SD', 'GT']
+```
+
+Text boxes and their attachments to elements are also available (`sheet.text_boxes`, `sheet.attachments`).
+
+### Sequential Function Chart
+
+SFC routines expose their chart through `Routine.sfc`, an `SFCContent` (`None` for any other routine type). A chart is a graph: steps, transitions, branches (with legs), stops and subroutine returns carry a routine-unique `id_`, and **links** connect those IDs.
+
+```python
+sfc = project.programs["SFC_GearChange"].routines["SimpleMotion"].sfc
+```
+
+Steps hold their actions. Each action has an `operand`, a `qualifier` and its structured text `body` as a list of lines. A transition's `condition` is also structured text:
+
+```python
+print(sfc.initial_steps)
+step = sfc.initial_steps[0]
+for action in step.actions:
+    print(action.operand, action.qualifier, action.body)
+
+for transition in sfc.transitions[:2]:
+    print(transition, transition.condition)
+```
+
+```bash
+[SFCStep('ServosOn', id=4, initial)]
+Action_000 NonStored ['// Disabled b/c axis is virtual', '//MSO(axis1, axis1_MSO);']
+Action_008 NonStored ['// Disabled b/c axis is virtual', '//mso (axis0, axis0_MSO);']
+Action_009 Pulse ['gear_ratio := 0;']
+SFCTransition('Tran_000', id=17) ['axis1.ServoActionStatus & axis0.ServoActionStatus']
+SFCTransition('Tran_002', id=18) ['NOT input_0;']
+```
+
+`steps`, `transitions`, `branches`, `stops`, `sbr_rets`, `links`, `text_boxes` and `attachments` list the chart's elements, and `elements` lists them all in document order. `element(id_)` also finds the nested actions and branch legs.
+
+Links connect element IDs. For a diverging branch the link goes *to* the branch and *from* each of its legs; a converging branch is the reverse (links go *to* each leg and *from* the branch), so follow the leg IDs. `successors()` and `predecessors()` resolve a node's links:
+
+```python
+for branch in sfc.branches:
+    print(branch, [leg.id_ for leg in branch.legs])
+
+print(sfc.links[:3])
+print(sfc.successors(30))  # a leg of the diverge branch 29
+print(sfc.predecessors(27))  # a leg of the converge branch 26
+leg = sfc.element(27)
+print(leg, leg.branch)
+```
+
+```bash
+SFCBranch(Selection Converge, id=26, legs=[27, 28]) [27, 28]
+SFCBranch(Selection Diverge, id=29, legs=[30, 31, 32]) [30, 31, 32]
+SFCBranch(Selection Converge, id=33, legs=[34, 35]) [34, 35]
+[SFCLink(0 -> 24), SFCLink(2 -> 23), SFCLink(4 -> 17)]
+[SFCTransition('Tran_010', id=21)]
+[SFCTransition('Tran_000', id=17)]
+SFCLeg(id=27) SFCBranch(Selection Converge, id=26, legs=[27, 28])
+```
+
+`st_blocks()` lists every embedded structured text block (action bodies, transition conditions and presets) with its owner and role, and `operands()` lists the tags used by steps, actions, transitions and stops:
+
+```python
+print([(b.owner, b.role) for b in sfc.st_blocks()[:2]])
+print(sfc.operands()[:8])
+```
+
+```bash
+[(SFCAction('Action_006', 'PulseRisingEdge', id=1), 'Body'), (SFCAction('Action_003', 'PulseRisingEdge', id=3), 'Body')]
+['Increment_ratio_dwn', 'Action_006', 'Increment_ratio_up', 'Action_003', 'ServosOn', 'Action_000', 'Action_008', 'Action_009']
+```
+
+> [!NOTE]
+> The FBD and SFC views are read-only: declared fields read and write the element's attributes (for example `block.operand = "NewTag"`), but there are no structural edits such as adding blocks, steps or wires. The fixtures only contain a subset of the schema. FBD `Function`, `GSV`, `SSV`, `JSR`, `SBR`, `RET` and `InOutParameter` elements and SFC `Stop`, `SbrRet` and step/action presets are modelled from the Rockwell XSD only and have not been verified against real exports. Elements with no wrapper are returned as generic `DiagramElement` objects and unknown attributes stay reachable through `extra_attributes`.
+
 ### Logic and comments
 
-Both routine types expose `logic` (RLL: each rung's neutral text; ST: code with comments stripped) and `comments` (RLL: rung comments; ST: `//` and `(* ... *)` comments):
+Every routine type exposes `logic` and `comments`:
+
+- **RLL**: `logic` is each rung's neutral text; `comments` are the rung comments.
+- **ST**: `logic` is the code with comments stripped; `comments` are the `//` and `(* ... *)` comments.
+- **FBD**: `logic` is the element and wire lines of `as_text()` (no headers, indentation or text boxes); `comments` are the sheet descriptions followed by the text box texts.
+- **SFC**: `logic` is one string per element header or ST line, with ST comments removed; `comments` are the text box texts followed by the comments found in the chart's embedded ST.
+
 
 ```python
 print(rtn.logic[:3])
@@ -822,6 +1048,51 @@ Comment
 Example of writing a message to another PLC
 Logic
 MSG(message_tag);
+```
+
+FBD routines render each sheet as a `Sheet <n>: <description>` header followed by `Elements`, `Wires` and `Text` sections (empty ones are omitted). Wire endpoints are named by their tag operand, `ICon:<Name>` / `OCon:<Name>` for sheet connectors, or `<Type>#<id>` for blocks with no operand. Feedback wires are marked `(feedback)`:
+
+```python
+project.programs["TankLevel"].routines["MainRoutine"].print_text()
+```
+
+```bash
+Sheet 1
+Elements
+  Block 0: PIDE(PIDE_01)
+  AddOnInstruction 1: LoopSimulation(LoopSimulation_01)
+  AddOnInstruction 2: TankLevelSimulation(TankLevelSimulation_01)
+Wires
+  PIDE_01.CVEU -> LoopSimulation_01.LoopOutput
+  LoopSimulation_01.SimulatedPV -> PIDE_01.PV (feedback)
+```
+
+SFC routines list the elements in document order (steps with their indented actions and ST, transitions with their conditions, branches), then a `Links` section and a `Text` section. Links through branches use `Branch#<id>` and `Branch#<id>.Leg#<id>`:
+
+```python
+lines = (
+    project.programs["Recipe_Ops"]
+    .routines["Recipe_Sweet_Cream_Op"]
+    .as_text()
+    .splitlines()
+)
+print("\n".join(lines[:4]))
+print("...")
+print("\n".join(lines[-14:-8]))
+```
+
+```bash
+Step 0: Reset_All
+  Action 1: Action_000 PulseRisingEdge
+    JSR(ResetAll);
+    Start := 0;
+...
+  Tran_002 -> Step_Add_Milk
+  Tran_003 -> Reset_All
+  Tran_004 -> Wait_For_Start
+  Branch#21.Leg#22 -> Step_Agitate
+  Branch#21.Leg#23 -> Step_Add_Egg
+  Branch#21.Leg#24 -> Step_Add_Sugar
 ```
 
 ## Data types (UDTs)
@@ -939,6 +1210,8 @@ FanucAlarmLookup 1.0
 FanucPNS 1.0
 SeqCtrl 3.3
 FanucRobot 1.4
+LoopSimulation 1.0
+TankLevelSimulation 1.0
 ```
 
 ### Parameters and Local Tags
@@ -1080,7 +1353,7 @@ Test_Safety_Input: 5069-IB8S/A
 Fast_Local_Input: 5069-IB16F/A
 ShopRobot: ETHERNET-MODULE
 AnotherPLC: 5069-L306ER
-ValveBank:
+ValveBank: EX600-SEN7/8
 Test_Servo_Drive: 2198-H003-ERS2
 PointIO: 1734-AENTR/B
 PointIO_Input: 1734-IB8/C
@@ -1540,6 +1813,7 @@ These would need to be manually parsed using `project.root`.
 - Write support covers values, documentation, tags, operand metadata, routines, rungs, programs, UDTs and AOIs, and is verified against Studio 5000 v37 and v38. See [Editing and writing L5X files](#editing-and-writing-l5x-files).
 - Replacing a UDT or AOI with `replace()` resets the **local-tag values of AOI instances** that depend on it (for example every GenericInput instance when its Debounce local changes). Studio stores those values only in the tag's `L5K` data block, which py_l5x does not generate. Ordinary value writes keep the block, so AOI local values survive them.
 - Renaming or removing tags, routines, programs and UDTs does not update references to them in logic (renaming an AOI does update its call sites).
+- FBD and SFC content cannot be edited structurally (adding or removing blocks, steps, transitions or wires). Edit the XML directly (`Routine._element`) or replace the whole routine `content` through specs.
 
 ## Road Map
 
@@ -1550,4 +1824,5 @@ These would need to be manually parsed using `project.root`.
 - [x] Build programs and tags from specs; add, replace, rename, remove and schedule programs
 - [x] Component export: write a target with its dependencies as a standalone import file
 - [x] Templating repeated programs (`substitute` / `stamp`)
+- [x] Read Function Block Diagram and Sequential Function Chart routines; carry them through specs, templating and component export
 - [ ] Support Studio 5000 versions other than v37
