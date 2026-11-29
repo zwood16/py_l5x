@@ -261,9 +261,8 @@ class TestReplace:
     def _unsupported_names() -> list[str]:
         """List the programs the specs cannot rebuild yet.
 
-        TODO: FBD/SFC spec support. Programs with FBD/SFC routines, and
-        equipment-phase programs (attribute order), are skipped by the round
-        trip test and covered by the strict xfail test below.
+        TODO: FBD/SFC spec support. Programs with FBD/SFC routines are skipped
+        by the round trip test and covered by the strict xfail test below.
 
         Returns:
             The program names.
@@ -272,7 +271,7 @@ class TestReplace:
         for name, program in _example().programs.items():
             element = program._element
             languages = {r.get("Type") for r in element.findall("Routines/Routine")}
-            if languages & {"FBD", "SFC"} or element.get("Type") == "EquipmentPhase":
+            if languages & {"FBD", "SFC"}:
                 names.append(name)
         return names
 
@@ -308,12 +307,10 @@ class TestReplace:
             self._round_trip(name)
 
     @pytest.mark.xfail(
-        strict=True,
-        reason="FBD/SFC routines not supported by specs yet; "
-        "equipment phase Program attribute order",
+        strict=True, reason="FBD/SFC routines not supported by specs yet"
     )
     def test_round_trip_unsupported_programs(self) -> None:
-        """FBD/SFC and equipment-phase programs should round trip (not yet)."""
+        """FBD/SFC programs should round trip (not yet supported)."""
         names = self._unsupported_names()
         assert names
         for name in names:

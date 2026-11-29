@@ -57,7 +57,6 @@ def _program_names(file: str) -> list[str]:
 
 
 _FBD_SFC = "FBD/SFC routines not supported by specs yet"
-_PHASE_ORDER = "equipment phase Program attribute order"
 
 #: Example programs the builder cannot rebuild exactly yet.
 _XFAIL_PROGRAMS = {
@@ -65,17 +64,6 @@ _XFAIL_PROGRAMS = {
     "ProcessSimulation": _FBD_SFC,
     "SFC_GearChange": _FBD_SFC,
     "Recipe_Ops": _FBD_SFC,
-    **dict.fromkeys(
-        [
-            "Add_Cream_M2",
-            "Add_Egg_M2",
-            "Add_Milk_M2",
-            "Add_Sugar_M2",
-            "Agitate_M2",
-            "Heat_M2",
-        ],
-        _PHASE_ORDER,
-    ),
 }
 
 
@@ -108,6 +96,66 @@ class TestGoldenPrograms:
             return
         built = build_program(program.to_spec(), project._type_registry)
         assert first_difference(built, _comparable(program._element)) is None
+
+    def test_phase_attribute_order(self) -> None:
+        """Equipment-phase attributes are written in Studio's order."""
+        spec = ProgramSpec(
+            "Ph",
+            class_=None,
+            metadata={
+                "AutoValueAssignStepToPhase": "true",
+                "ExternalRequestAction": "None",
+                "Type": "EquipmentPhase",
+                "InitialState": "Idle",
+                "LossOfCommCmd": "None",
+                "InitialStepIndex": "0",
+                "CompleteStateIfNotImpl": "StateComplete",
+            },
+        )
+        built = build_program(spec, load(str(FIXTURES / "example.L5X"))._type_registry)
+        assert list(built.attrib) == [
+            "Name",
+            "Type",
+            "TestEdits",
+            "Disabled",
+            "InitialStepIndex",
+            "InitialState",
+            "CompleteStateIfNotImpl",
+            "LossOfCommCmd",
+            "ExternalRequestAction",
+            "UseAsFolder",
+            "AutoValueAssignStepToPhase",
+        ]
+
+    def test_normal_attribute_order_and_unknown_last(self) -> None:
+        """Normal programs keep their order; unknown attributes follow."""
+        spec = ProgramSpec(
+            "P",
+            main_routine="main",
+            fault_routine="fault",
+            class_="Safety",
+            routines=[RoutineSpec("main"), RoutineSpec("fault")],
+            metadata={"Zeta": "1", "Alpha": "2"},
+        )
+        built = build_program(spec, load(str(FIXTURES / "example.L5X"))._type_registry)
+        assert list(built.attrib) == [
+            "Name",
+            "TestEdits",
+            "MainRoutineName",
+            "FaultRoutineName",
+            "Disabled",
+            "Class",
+            "UseAsFolder",
+            "Zeta",
+            "Alpha",
+        ]
+
+    def test_phase_to_spec_has_no_class(self) -> None:
+        """A phase program (no Class attribute) round trips with class_=None."""
+        project = load(str(FIXTURES / "example.L5X"))
+        spec = project.programs["Add_Cream_M2"].to_spec()
+        assert spec.class_ is None
+        assert spec.metadata["Type"] == "EquipmentPhase"
 
     def test_component_export(self) -> None:
         """MainProgram_Program.L5X (a component export) rebuilds identically."""

@@ -1,11 +1,15 @@
 """Build ``<Program>`` elements from a :class:`~py_l5x.build.specs.ProgramSpec`.
 
-The output matches Studio exports: attributes ``Name TestEdits
-MainRoutineName FaultRoutineName Disabled Class UseAsFolder`` (``TestEdits``
-and ``UseAsFolder`` default to ``"false"``; ``MainRoutineName``,
-``FaultRoutineName`` and ``Class`` are written only when set; the fixtures
-have no fault routine, so ``FaultRoutineName`` is placed right after
-``MainRoutineName``), then ``Description``, ``Tags`` (always present, in spec
+The output matches Studio exports. Attributes are written in the order of
+``_ATTRIBUTE_ORDER`` (``Name Type TestEdits MainRoutineName FaultRoutineName
+Disabled`` then the equipment-phase attributes, ``Class``, ``UseAsFolder`` and
+the ``AutoValueAssign*`` attributes), followed by any other ``metadata`` keys
+in their given order. ``TestEdits`` and ``UseAsFolder`` default to ``"false"``;
+``MainRoutineName``, ``FaultRoutineName`` and ``Class`` are written only when
+set. The fixtures have no fault routine, so ``FaultRoutineName`` is placed
+right after ``MainRoutineName``. The position of ``Class`` relative to the
+equipment-phase attributes is not verified: phases in the fixtures have no
+``Class``. Next come ``Description``, ``Tags`` (always present, in spec
 order) and ``Routines`` (always present, sorted by name ignoring case, as
 Studio writes them).
 """
@@ -25,6 +29,29 @@ from py_l5x.parsers.schema import new_cdata_element
 
 if TYPE_CHECKING:
     from py_l5x.parsers.tag import TypeRegistry
+
+#: Canonical attribute order of a Studio ``<Program>``. Attributes not listed
+#: here follow, in the order given. The place of ``Class`` among the phase
+#: attributes is unverified (fixture phases have no ``Class``).
+_ATTRIBUTE_ORDER = (
+    "Name",
+    "Type",
+    "TestEdits",
+    "MainRoutineName",
+    "FaultRoutineName",
+    "Disabled",
+    "InitialStepIndex",
+    "InitialState",
+    "CompleteStateIfNotImpl",
+    "LossOfCommCmd",
+    "ExternalRequestAction",
+    "Class",
+    "UseAsFolder",
+    "AutoValueAssignStepToPhase",
+    "AutoValueAssignPhaseToStepOnComplete",
+    "AutoValueAssignPhaseToStepOnStopped",
+    "AutoValueAssignPhaseToStepOnAborted",
+)
 
 
 def _validate(spec: ProgramSpec) -> None:
@@ -81,20 +108,24 @@ def build_program(spec: ProgramSpec, registry: TypeRegistry) -> ET.Element:
             spec is invalid or has a bad value.
     """
     _validate(spec)
-    meta = dict(spec.metadata or {})
-    element = ET.Element("Program")
-    element.set("Name", spec.name)
-    element.set("TestEdits", meta.pop("TestEdits", "false"))
+    attributes = {
+        "TestEdits": "false",
+        "UseAsFolder": "false",
+        **(spec.metadata or {}),
+        "Name": spec.name,
+        "Disabled": "true" if spec.disabled else "false",
+    }
     if spec.main_routine is not None:
-        element.set("MainRoutineName", spec.main_routine)
+        attributes["MainRoutineName"] = spec.main_routine
     if spec.fault_routine is not None:
-        element.set("FaultRoutineName", spec.fault_routine)
-    element.set("Disabled", "true" if spec.disabled else "false")
+        attributes["FaultRoutineName"] = spec.fault_routine
     if spec.class_ is not None:
-        element.set("Class", spec.class_)
-    element.set("UseAsFolder", meta.pop("UseAsFolder", "false"))
-    for key, value in meta.items():
-        element.set(key, value)
+        attributes["Class"] = spec.class_
+    rank = {name: i for i, name in enumerate(_ATTRIBUTE_ORDER)}
+    element = ET.Element("Program")
+    # sorted() is stable: unlisted keys keep their given order after the rest.
+    for key in sorted(attributes, key=lambda k: rank.get(k, len(rank))):
+        element.set(key, attributes[key])
     children: list[ET.Element] = []
     if spec.description:
         children.append(new_cdata_element("Description", spec.description))
