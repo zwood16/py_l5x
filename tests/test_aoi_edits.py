@@ -369,6 +369,42 @@ def _normalize(text: str) -> str:
 class TestReplaceRoundTrip:
     """replace(to_spec()) is a no-op apart from the known differences."""
 
+    @staticmethod
+    def _unsupported_names(file: str) -> list[str]:
+        """List the AOIs the specs cannot rebuild yet.
+
+        TODO: FBD/SFC spec support. AOIs with FBD/SFC routines are skipped by
+        the round trip test and covered by the strict xfail test below.
+
+        Args:
+            file: Fixture file name.
+
+        Returns:
+            The AOI names.
+        """
+        names = []
+        for name, aoi in load(str(FIXTURES / file)).aois.items():
+            languages = {
+                r.get("Type") for r in aoi._element.findall("Routines/Routine")
+            }
+            if languages & {"FBD", "SFC"}:
+                names.append(name)
+        return names
+
+    @staticmethod
+    def _round_trip(file: str, name: str) -> None:
+        """Assert replace(to_spec()) on one AOI leaves the document unchanged.
+
+        Args:
+            file: Fixture file name.
+            name: The AOI name.
+        """
+        reference = load(str(FIXTURES / file))
+        expected = _normalize(reference.to_string())
+        project = load(str(FIXTURES / file))
+        project.aois.replace(project.aois[name].to_spec())
+        assert _normalize(project.to_string()) == expected, name
+
     @pytest.mark.parametrize("file", ["example.L5X", "type_defaults_Tags.L5X"])
     def test_every_aoi(self, file: str) -> None:
         """Values are unchanged and the document is identical after normalizing."""
@@ -379,12 +415,25 @@ class TestReplaceRoundTrip:
             if hasattr(t, "to_python")
         }
         expected = _normalize(reference.to_string())
+        skipped = self._unsupported_names(file)
         for name in list(reference.aois):
+            if name in skipped:
+                continue
             project = load(str(FIXTURES / file))
             project.aois.replace(project.aois[name].to_spec())
             assert _normalize(project.to_string()) == expected, name
             for tag_name, value in values.items():
                 assert project.controller_tags[tag_name].to_python() == value
+
+    @pytest.mark.xfail(
+        strict=True, reason="FBD/SFC routines not supported by specs yet"
+    )
+    def test_unsupported_aois(self) -> None:
+        """AOIs with FBD/SFC routines should round trip (not yet supported)."""
+        names = self._unsupported_names("example.L5X")
+        assert names
+        for name in names:
+            self._round_trip("example.L5X", name)
 
 
 _EXPECTED_CALLS = {

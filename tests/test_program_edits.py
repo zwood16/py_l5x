@@ -54,6 +54,20 @@ def _spec(name: str = "Fresh", **changes) -> ProgramSpec:
     return spec
 
 
+# Programs scheduled after the originals in the example export.
+_MAIN_TAIL = [
+    "SFC_GearChange",
+    "Add_Cream_M2",
+    "Add_Egg_M2",
+    "Add_Milk_M2",
+    "Add_Sugar_M2",
+    "Agitate_M2",
+    "Heat_M2",
+    "Recipe_Ops",
+]
+_PERIODIC = ["PeriodicProgram", "TankLevel", "ProcessSimulation"]
+
+
 def _scheduled(project: Project, task: str) -> list[str]:
     """List the programs scheduled in a task.
 
@@ -243,24 +257,67 @@ class TestReplace:
         assert list(project.programs) == names
         assert {t: _scheduled(project, t) for t in project.tasks} == schedule
 
+    @staticmethod
+    def _unsupported_names() -> list[str]:
+        """List the programs the specs cannot rebuild yet.
+
+        TODO: FBD/SFC spec support. Programs with FBD/SFC routines, and
+        equipment-phase programs (attribute order), are skipped by the round
+        trip test and covered by the strict xfail test below.
+
+        Returns:
+            The program names.
+        """
+        names = []
+        for name, program in _example().programs.items():
+            element = program._element
+            languages = {r.get("Type") for r in element.findall("Routines/Routine")}
+            if languages & {"FBD", "SFC"} or element.get("Type") == "EquipmentPhase":
+                names.append(name)
+        return names
+
+    @staticmethod
+    def _round_trip(name: str) -> None:
+        """Assert replace(to_spec()) leaves a program identical (minus L5K).
+
+        Args:
+            name: The program name.
+        """
+        project = _example()
+        before = project.programs[name]._element
+        expected = re.sub(
+            r'<Data Format="L5K">.*?</Data>\r\n',
+            "",
+            _serialize(before),
+            flags=re.DOTALL,
+        )
+        project.programs.replace(project.programs[name].to_spec())
+        assert _serialize(project.programs[name]._element) == expected, name
+
     def test_round_trip_every_program(self) -> None:
         """replace(to_spec()) leaves each program identical (minus L5K)."""
         reference = _example()
+        skipped = self._unsupported_names()
         for name in list(reference.programs):
             if reference.programs[name].protected_routines:
                 with pytest.raises(ValueError, match="source-protected"):
                     reference.programs[name].to_spec()
                 continue
-            project = _example()
-            before = project.programs[name]._element
-            expected = re.sub(
-                r'<Data Format="L5K">.*?</Data>\r\n',
-                "",
-                _serialize(before),
-                flags=re.DOTALL,
-            )
-            project.programs.replace(project.programs[name].to_spec())
-            assert _serialize(project.programs[name]._element) == expected, name
+            if name in skipped:
+                continue
+            self._round_trip(name)
+
+    @pytest.mark.xfail(
+        strict=True,
+        reason="FBD/SFC routines not supported by specs yet; "
+        "equipment phase Program attribute order",
+    )
+    def test_round_trip_unsupported_programs(self) -> None:
+        """FBD/SFC and equipment-phase programs should round trip (not yet)."""
+        names = self._unsupported_names()
+        assert names
+        for name in names:
+            self._round_trip(name)
 
     def test_atomic_on_failure(self) -> None:
         """A bad spec leaves the document byte-identical."""
@@ -309,7 +366,7 @@ class TestRemoveRename:
         project.programs.remove("AnotherProgram")
         assert "AnotherProgram" not in project.programs
         assert "AnotherProgram" not in _scheduled(project, "MainTask")
-        assert _scheduled(project, "MainTask") == ["MainProgram", "Robot"]
+        assert _scheduled(project, "MainTask") == ["MainProgram", "Robot", *_MAIN_TAIL]
         assert "AnotherProgram" not in loads(project.to_string()).programs
 
     def test_remove_unscheduled_and_missing(self) -> None:
@@ -329,8 +386,9 @@ class TestRemoveRename:
             "MainProgram",
             "AnotherProgram",
             "RobotCell",
+            *_MAIN_TAIL,
         ]
-        assert list(project.tasks["MainTask"].programs)[-1] == "RobotCell"
+        assert list(project.tasks["MainTask"].programs)[2] == "RobotCell"
         assert loads(project.to_string()).programs["RobotCell"].name == "RobotCell"
 
     def test_rename_case_only(self) -> None:
@@ -358,9 +416,12 @@ class TestSchedule:
         """An unscheduled program can be scheduled and unscheduled again."""
         project = _example()
         project.programs.schedule("Unscheduled", "PeriodicTask")
-        assert _scheduled(project, "PeriodicTask") == ["PeriodicProgram", "Unscheduled"]
+        assert _scheduled(project, "PeriodicTask") == [
+            *_PERIODIC,
+            "Unscheduled",
+        ]
         assert project.programs.unschedule("Unscheduled") == "PeriodicTask"
-        assert _scheduled(project, "PeriodicTask") == ["PeriodicProgram"]
+        assert _scheduled(project, "PeriodicTask") == _PERIODIC
 
     def test_already_scheduled(self) -> None:
         """A program can be scheduled in at most one task."""
@@ -393,4 +454,8 @@ class TestSchedule:
         project.programs.unschedule("Robot")
         project.programs.schedule("Robot", "SafetyTask")
         assert _scheduled(project, "SafetyTask") == ["SafetyProgram", "Robot"]
-        assert _scheduled(project, "MainTask") == ["MainProgram", "AnotherProgram"]
+        assert _scheduled(project, "MainTask") == [
+            "MainProgram",
+            "AnotherProgram",
+            *_MAIN_TAIL,
+        ]

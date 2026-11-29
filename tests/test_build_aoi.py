@@ -98,30 +98,36 @@ class TestGoldenRebuild:
             )
         assert first_difference(built, original) is None
 
-    @pytest.mark.parametrize("name", _aoi_names("example.L5X"))
+    @pytest.mark.parametrize(
+        "name",
+        [
+            pytest.param(
+                name,
+                marks=pytest.mark.xfail(
+                    strict=True, reason="FBD/SFC routines not supported by specs yet"
+                ),
+            )
+            if name in {"LoopSimulation", "TankLevelSimulation"}
+            else name
+            for name in _aoi_names("example.L5X")
+        ],
+    )
     def test_example(self, name: str) -> None:
         """Every AOI of example.L5X rebuilds identically.
 
-        The export has no ``<Dependencies>``; the ones we add are checked
-        against the type_defaults export of the same AOI.
+        As in test_type_defaults, FanucRobot's Dependencies are compared as a set.
         """
         project = load(str(FIXTURES / "example.L5X"))
         aoi = project.aois[name]
         built = build_aoi(aoi.to_spec(), project._type_registry)
-        ours = _drop_dependencies(built)
         original = _comparable(aoi._element)
-        assert original.find("Dependencies") is None
-        assert first_difference(built, original) is None
-        golden = load(str(FIXTURES / "type_defaults_Tags.L5X"))
-        studio = golden.aois[name]._element.find("Dependencies")
-        if studio is None:
-            assert ours is None
-        elif name == "FanucRobot":
+        if name == "FanucRobot":
+            ours = _drop_dependencies(built)
+            theirs = _drop_dependencies(original)
             assert sorted((d.get("Type"), d.get("Name")) for d in ours) == sorted(
-                (d.get("Type"), d.get("Name")) for d in studio
+                (d.get("Type"), d.get("Name")) for d in theirs
             )
-        else:
-            assert first_difference(ours, studio) is None
+        assert first_difference(built, original) is None
 
     def test_debounce_component_export(self) -> None:
         """Debounce_AOI.L5X (a component export) rebuilds identically."""
