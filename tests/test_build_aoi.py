@@ -98,20 +98,7 @@ class TestGoldenRebuild:
             )
         assert first_difference(built, original) is None
 
-    @pytest.mark.parametrize(
-        "name",
-        [
-            pytest.param(
-                name,
-                marks=pytest.mark.xfail(
-                    strict=True, reason="FBD/SFC routines not supported by specs yet"
-                ),
-            )
-            if name in {"LoopSimulation", "TankLevelSimulation"}
-            else name
-            for name in _aoi_names("example.L5X")
-        ],
-    )
+    @pytest.mark.parametrize("name", _aoi_names("example.L5X"))
     def test_example(self, name: str) -> None:
         """Every AOI of example.L5X rebuilds identically.
 
@@ -881,7 +868,7 @@ class TestSerialization:
             aoi.to_spec()
 
     def test_unsupported_child_and_routine_type(self) -> None:
-        """Unknown children and non-RLL/ST routines are refused."""
+        """Unknown children and unknown routine types are refused."""
         project = load(str(FIXTURES / "example.L5X"))
         aoi = project.aois["Debounce"]
         ET.SubElement(aoi._element, "Mystery")
@@ -889,7 +876,7 @@ class TestSerialization:
             aoi.to_spec()
         project = load(str(FIXTURES / "example.L5X"))
         aoi = project.aois["Debounce"]
-        aoi._element.find("Routines/Routine").set("Type", "FBD")
+        aoi._element.find("Routines/Routine").set("Type", "Mystery")
         with pytest.raises(ValueError, match="unsupported type"):
             aoi.to_spec()
 

@@ -47,6 +47,7 @@ Design notes:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import NamedTuple
 from xml.etree import ElementTree as ET
 
@@ -652,3 +653,253 @@ class SFCContent(BaseElement):
                 if name and name not in result:
                     result.append(name)
         return result
+
+
+# ----------------------------------------------------------------------
+# Text rendering (used by Routine.as_text / comments / logic)
+# ----------------------------------------------------------------------
+
+
+def _sfc_names(content: SFCContent) -> dict[int, str]:
+    """Map every ID in the chart to the name used in link lines.
+
+    Args:
+        content: The chart.
+
+    Returns:
+        Steps, transitions and stops map to their operand (fallback
+        ``<kind>#<id>``), branches to ``Branch#<id>``, legs to
+        ``Branch#<branch id>.Leg#<leg id>`` and actions to their operand
+        (fallback ``Action#<id>``); other elements to ``<kind>#<id>``.
+    """
+    names: dict[int, str] = {}
+    for el in content.elements:
+        fallback = f"{el.kind}#{el.id_}"
+        if isinstance(el, SFCBranch):
+            names[el.id_] = fallback
+            for leg in el.legs:
+                names[leg.id_] = f"{fallback}.Leg#{leg.id_}"
+        elif isinstance(el, SFCStep | SFCTransition | SFCStop):
+            names[el.id_] = el.operand or fallback
+            if isinstance(el, SFCStep):
+                for action in el.actions:
+                    names[action.id_] = action.operand or f"Action#{action.id_}"
+        else:
+            names[el.id_] = fallback
+    return names
+
+
+def _sfc_name(names: dict[int, str], id_: int) -> str:
+    """Look up an endpoint name, tolerating unknown IDs.
+
+    Args:
+        names: The map from :func:`_sfc_names`.
+        id_: The ID to name.
+
+    Returns:
+        The name, or ``#<id>`` if the ID is unknown.
+    """
+    return names.get(id_, f"#{id_}")
+
+
+def _sfc_block_lines(
+    label: str,
+    lines: list[str],
+    level: int,
+    strip: Callable[[str], str] | None,
+) -> list[tuple[int, str]]:
+    """Render an embedded ST expression block as indented lines.
+
+    A single line is rendered inline after *label*; several lines go under a
+    bare ``<label>:`` line, one level deeper.
+
+    Args:
+        label: ``"Preset"``, ``"LimitHigh"`` or ``"LimitLow"``.
+        lines: The ST lines.
+        level: Indentation level of the label line.
+        strip: Optional comment stripper applied to the block text.
+
+    Returns:
+        ``(level, text)`` pairs.
+    """
+    if strip is not None:
+        lines = strip("\n".join(lines)).splitlines()
+    if len(lines) == 1:
+        return [(level, f"{label}: {lines[0].strip()}")]
+    return [(level, f"{label}:"), *_sfc_body_lines(lines, level + 1, None)]
+
+
+def _sfc_body_lines(
+    lines: list[str], level: int, strip: Callable[[str], str] | None
+) -> list[tuple[int, str]]:
+    """Render embedded ST lines verbatim at a nesting level.
+
+    Args:
+        lines: The ST lines.
+        level: Nesting level of the block.
+        strip: Optional comment stripper; when given the block's comments and
+            blank lines are removed.
+
+    Returns:
+        ``(level, text)`` pairs, indentation inside each line preserved.
+    """
+    if strip is not None:
+        lines = strip("\n".join(lines)).splitlines()
+    return [(level, line.rstrip()) for line in lines]
+
+
+def _sfc_lines(
+    content: SFCContent, strip: Callable[[str], str] | None = None
+) -> list[tuple[int, str]]:
+    """Render the chart's elements (steps, actions, transitions, ...).
+
+    Args:
+        content: The chart.
+        strip: Optional ST comment stripper applied to every embedded block.
+
+    Returns:
+        ``(nesting level, text)`` pairs in document order. Text boxes are not
+        included.
+    """
+    out: list[tuple[int, str]] = []
+    for el in content.elements:
+        head = f"{el.kind} {el.id_}:"
+        if isinstance(el, SFCStep):
+            out.append(
+                (0, f"{head} {el.operand}{' (initial)' if el.initial_step else ''}")
+            )
+            for label, block in (
+                ("Preset", el.preset),
+                ("LimitHigh", el.limit_high),
+                ("LimitLow", el.limit_low),
+            ):
+                if block is not None:
+                    out.extend(_sfc_block_lines(label, block, 1, strip))
+            for action in el.actions:
+                text = f"Action {action.id_}: {action.operand}"
+                if action.qualifier:
+                    text += f" {action.qualifier}"
+                out.append((1, text))
+                if action.preset is not None:
+                    out.extend(_sfc_block_lines("Preset", action.preset, 2, strip))
+                out.extend(_sfc_body_lines(action.body, 2, strip))
+        elif isinstance(el, SFCTransition):
+            out.append((0, f"{head} {el.operand}"))
+            out.extend(_sfc_body_lines(el.condition, 1, strip))
+        elif isinstance(el, SFCBranch):
+            legs = ", ".join(str(leg.id_) for leg in el.legs)
+            out.append((0, f"{head} {el.branch_type} {el.branch_flow} (legs {legs})"))
+        elif isinstance(el, SFCStop):
+            out.append((0, f"{head} {el.operand}"))
+        elif isinstance(el, SFCSbrRet):
+            text = head
+            if el.in_:
+                text += f" In={el.in_}"
+            if el.ret:
+                text += f" Ret={el.ret}"
+            out.append((0, text))
+        elif isinstance(el, TextBox):
+            continue
+        else:
+            extras = "".join(
+                f" {k}={v}"
+                for k, v in el.attributes.items()
+                if k not in ("ID", "X", "Y")
+            )
+            out.append((0, f"{head} {el.kind}{extras}"))
+    return [(level, text.rstrip()) for level, text in out]
+
+
+def _sfc_link_lines(content: SFCContent) -> list[str]:
+    """Render the directed links as ``<from> -> <to>`` lines.
+
+    Args:
+        content: The chart.
+
+    Returns:
+        One line per ``DirectedLink``, in document order.
+    """
+    names = _sfc_names(content)
+    return [
+        f"{_sfc_name(names, link.from_id)} -> {_sfc_name(names, link.to_id)}"
+        for link in content.links
+    ]
+
+
+def _sfc_text_lines(content: SFCContent) -> list[str]:
+    """Render the text boxes, with their attachments, as lines.
+
+    Args:
+        content: The chart.
+
+    Returns:
+        ``TextBox <id>[ (attached to <name>)]:`` lines, each followed by its
+        text indented two spaces (trailing blank lines dropped).
+    """
+    names = _sfc_names(content)
+    attachments = content.attachments
+    out: list[str] = []
+    for box in content.text_boxes:
+        targets = [
+            _sfc_name(names, a.to_id) for a in attachments if a.from_id == box.id_
+        ]
+        attached = f" (attached to {', '.join(targets)})" if targets else ""
+        out.append(f"TextBox {box.id_}{attached}:")
+        lines = [line.rstrip() for line in box.text.splitlines()]
+        while lines and not lines[-1]:
+            lines.pop()
+        out.extend(f"  {line}" if line else "" for line in lines)
+    return out
+
+
+def _sfc_as_text(content: SFCContent) -> str:
+    """Render the whole chart as readable text.
+
+    Args:
+        content: The chart.
+
+    Returns:
+        The elements, then a ``Links`` section, then a ``Text`` section (empty
+        sections omitted), indented two spaces per level.
+    """
+    lines = ["  " * level + text if text else "" for level, text in _sfc_lines(content)]
+    for title, section in (
+        ("Links", _sfc_link_lines(content)),
+        ("Text", _sfc_text_lines(content)),
+    ):
+        if section:
+            lines.append(title)
+            lines.extend(f"  {line}" if line else "" for line in section)
+    return "\n".join(lines)
+
+
+def _sfc_logic(content: SFCContent, strip: Callable[[str], str]) -> list[str]:
+    """List the chart's element and ST lines, comments stripped, unindented.
+
+    Args:
+        content: The chart.
+        strip: ST comment stripper (``Routine._strip_st_comments``).
+
+    Returns:
+        One string per element header or ST line, leading whitespace removed.
+    """
+    return [text.lstrip() for _level, text in _sfc_lines(content, strip) if text]
+
+
+def _sfc_comments(
+    content: SFCContent, extract: Callable[[str], list[str]]
+) -> list[str]:
+    """List the text box texts, then the ST comments of all embedded blocks.
+
+    Args:
+        content: The chart.
+        extract: ST comment extractor (``Routine._extract_st_comments``).
+
+    Returns:
+        The non-empty text box texts followed by the comments found in every
+        embedded ST block.
+    """
+    comments = [box.text for box in content.text_boxes if box.text]
+    for block in content.st_blocks():
+        comments.extend(extract(block.text))
+    return comments

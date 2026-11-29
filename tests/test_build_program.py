@@ -56,32 +56,10 @@ def _program_names(file: str) -> list[str]:
     return list(load(str(FIXTURES / file)).programs)
 
 
-_FBD_SFC = "FBD/SFC routines not supported by specs yet"
-
-#: Example programs the builder cannot rebuild exactly yet.
-_XFAIL_PROGRAMS = {
-    "TankLevel": _FBD_SFC,
-    "ProcessSimulation": _FBD_SFC,
-    "SFC_GearChange": _FBD_SFC,
-    "Recipe_Ops": _FBD_SFC,
-}
-
-
 class TestGoldenPrograms:
     """Programs rebuild exactly from their own specs."""
 
-    @pytest.mark.parametrize(
-        "name",
-        [
-            pytest.param(
-                name,
-                marks=pytest.mark.xfail(strict=True, reason=_XFAIL_PROGRAMS[name]),
-            )
-            if name in _XFAIL_PROGRAMS
-            else name
-            for name in _program_names("example.L5X")
-        ],
-    )
+    @pytest.mark.parametrize("name", _program_names("example.L5X"))
     def test_example(self, name: str) -> None:
         """Every program of example.L5X rebuilds identically (minus L5K).
 
@@ -524,11 +502,11 @@ class TestBuildProgram:
         assert spec.lines == [line.text for line in routine.st_lines]
         rll = project.programs["MainProgram"].routines["MainRoutine"].to_spec()
         assert rll.rungs[0].text
-        fbd = (
+        mystery = (
             load(str(FIXTURES / "example.L5X"))
             .programs["MainProgram"]
             .routines["MainRoutine"]
         )
-        fbd._element.set("Type", "FBD")
+        mystery._element.set("Type", "Mystery")
         with pytest.raises(ValueError, match="unsupported type"):
-            fbd.to_spec()
+            mystery.to_spec()

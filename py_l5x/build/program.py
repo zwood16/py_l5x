@@ -19,12 +19,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from xml.etree import ElementTree as ET
 
-from py_l5x.build.aoi import build_routine
+from py_l5x.build.aoi import build_routine, check_routine_spec
 from py_l5x.build.datatype import _fill
 from py_l5x.build.specs import ProgramSpec
 from py_l5x.build.tag import build_tag
 from py_l5x.parsers.names import validate_new_name
-from py_l5x.parsers.routine import _check_rung_text
 from py_l5x.parsers.schema import new_cdata_element
 
 if TYPE_CHECKING:
@@ -64,7 +63,7 @@ def _validate(spec: ProgramSpec) -> None:
         ValueError: For invalid or duplicate names (tags and routines are
             separate namespaces, ignoring case), a main or fault routine that
             is not in ``routines``, an unknown routine type, mismatched
-            rungs/lines, or an invalid rung text.
+            rungs/lines/content, or an invalid rung text.
     """
     validate_new_name(spec.name, [], "program")
     seen: list[str] = []
@@ -75,16 +74,7 @@ def _validate(spec: ProgramSpec) -> None:
     for routine in spec.routines:
         validate_new_name(routine.name, names, "routine")
         names.append(routine.name)
-        if routine.type_ not in ("RLL", "ST"):
-            raise ValueError(f"routine type must be 'RLL' or 'ST': {routine.type_!r}")
-        if routine.type_ == "RLL" and routine.lines:
-            raise ValueError(f"RLL routine {routine.name!r} cannot have ST lines")
-        if routine.type_ == "ST" and routine.rungs:
-            raise ValueError(f"ST routine {routine.name!r} cannot have rungs")
-        for rung in routine.rungs:
-            _check_rung_text(rung.text)
-        if any("\n" in line or "\r" in line for line in routine.lines):
-            raise ValueError("each ST line must be a single line")
+        check_routine_spec(routine, ("RLL", "ST", "FBD", "SFC"))
     for label, routine_name in (
         ("main", spec.main_routine),
         ("fault", spec.fault_routine),

@@ -734,3 +734,182 @@ class FBDContent(BaseElement):
             A string such as ``FBDContent(sheets=2)``.
         """
         return f"FBDContent(sheets={len(self.sheets)})"
+
+
+# ----------------------------------------------------------------------
+# Text rendering (used by Routine.as_text / comments / logic)
+# ----------------------------------------------------------------------
+
+
+def _fbd_node_name(el: DiagramElement | None, id_: int) -> str:
+    """Name an element for a wire or attachment endpoint.
+
+    Args:
+        el: The element, or ``None`` when the ID is unknown.
+        id_: The ID the endpoint refers to.
+
+    Returns:
+        The operand for references, ``ICon:<Name>`` / ``OCon:<Name>`` for
+        connectors, the operand (else ``<Type or Name>#<id>``) for blocks and
+        add-on instructions, ``<Type>#<id>`` for functions and ``<kind>#<id>``
+        for anything else.
+    """
+    if el is None:
+        return f"#{id_}"
+    if isinstance(el, FBDInputRef | FBDOutputRef):
+        return el.operand
+    if isinstance(el, FBDInputConnector | FBDOutputConnector):
+        return f"{el.kind}:{el.name}"
+    if isinstance(el, FBDBlock):
+        return el.operand or f"{el.type_}#{id_}"
+    if isinstance(el, FBDAddOnInstruction):
+        return el.operand or f"{el.name}#{id_}"
+    if isinstance(el, FBDFunction):
+        return f"{el.type_}#{id_}"
+    return f"{el.kind}#{id_}"
+
+
+def _fbd_element_line(el: DiagramElement) -> str:
+    """Render one drawn element as a single line.
+
+    Args:
+        el: The element (never a text box).
+
+    Returns:
+        A line such as ``Block 2: ADD(ADD_01)``.
+    """
+    head = f"{el.kind} {el.id_}: "
+    if isinstance(el, FBDInputRef | FBDOutputRef):
+        return head + el.operand
+    if isinstance(el, FBDInputConnector | FBDOutputConnector):
+        return head + el.name
+    if isinstance(el, FBDBlock):
+        text = f"{el.type_}({el.operand})" if el.operand else el.type_
+        text += "".join(f" {k}={v}" for k, v in el.arrays.items())
+        return head + text
+    if isinstance(el, FBDFunction):
+        return head + el.type_
+    if isinstance(el, FBDAddOnInstruction):
+        text = f"{el.name}({el.operand})" if el.operand else el.name
+        text += "".join(f" {k}={v}" for k, v in el.inout_parameters.items())
+        return head + text
+    if isinstance(el, FBDJSR):
+        text = f"JSR({el.routine})" if el.routine else "JSR"
+        if el.in_text:
+            text += f" In={el.in_text}"
+        if el.ret_text:
+            text += f" Ret={el.ret_text}"
+        return head + text
+    # GSV, SSV, SBR, RET and unknown elements: kind plus remaining attributes.
+    extras = "".join(
+        f" {k}={v}" for k, v in el.attributes.items() if k not in ("ID", "X", "Y")
+    )
+    return head + el.kind + extras
+
+
+def _fbd_text_sections(
+    content: FBDContent,
+) -> list[tuple[FBDSheet, list[str], list[str], list[str]]]:
+    """Render every sheet into its ``Elements``, ``Wires`` and ``Text`` lines.
+
+    Lines carry no indentation, except that text box text lines are indented
+    two spaces under their ``TextBox`` line.
+
+    Args:
+        content: The FBD content to render.
+
+    Returns:
+        One ``(sheet, element_lines, wire_lines, text_lines)`` tuple per sheet.
+    """
+    by_id = {el.id_: el for el in content.elements}
+
+    def name(id_: int) -> str:
+        return _fbd_node_name(by_id.get(id_), id_)
+
+    result = []
+    for sheet in content.sheets:
+        elements = [
+            _fbd_element_line(el)
+            for el in sheet.elements
+            if not isinstance(el, TextBox)
+        ]
+        wires = []
+        for w in sheet.wires:
+            src = name(w.from_id) + (f".{w.from_param}" if w.from_param else "")
+            dst = name(w.to_id) + (f".{w.to_param}" if w.to_param else "")
+            wires.append(f"{src} -> {dst}" + (" (feedback)" if w.feedback else ""))
+        attachments = sheet.attachments
+        text = []
+        for box in sheet.text_boxes:
+            targets = [name(a.to_id) for a in attachments if a.from_id == box.id_]
+            attached = f" (attached to {', '.join(targets)})" if targets else ""
+            text.append(f"TextBox {box.id_}{attached}:")
+            lines = [line.rstrip() for line in box.text.splitlines()]
+            while lines and not lines[-1]:
+                lines.pop()
+            text.extend(f"  {line}" if line else "" for line in lines)
+        result.append((sheet, elements, wires, text))
+    return result
+
+
+def _fbd_as_text(content: FBDContent) -> str:
+    """Render the whole FBD content as readable text.
+
+    Args:
+        content: The FBD content to render.
+
+    Returns:
+        Per sheet a ``Sheet <n>[: <description>]`` header and the non-empty
+        ``Elements``, ``Wires`` and ``Text`` sections, with two-space
+        indentation; sheets are separated by a blank line.
+    """
+    blocks = []
+    for index, (sheet, elements, wires, text) in enumerate(
+        _fbd_text_sections(content), 1
+    ):
+        description = sheet.description.splitlines()
+        header = f"Sheet {sheet.number if sheet.number is not None else index}"
+        lines = [header + (f": {description[0]}" if description else "")]
+        lines.extend(f"  {line}" if line else "" for line in description[1:])
+        for title, section in (
+            ("Elements", elements),
+            ("Wires", wires),
+            ("Text", text),
+        ):
+            if section:
+                lines.append(title)
+                lines.extend(f"  {line}" if line else "" for line in section)
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
+def _fbd_logic(content: FBDContent) -> list[str]:
+    """List the Elements and Wires lines of all sheets, unindented.
+
+    Args:
+        content: The FBD content to render.
+
+    Returns:
+        The element lines then the wire lines of each sheet, in order.
+    """
+    lines: list[str] = []
+    for _sheet, elements, wires, _text in _fbd_text_sections(content):
+        lines.extend(elements)
+        lines.extend(wires)
+    return lines
+
+
+def _fbd_comments(content: FBDContent) -> list[str]:
+    """List the sheet descriptions, then the text box texts.
+
+    Args:
+        content: The FBD content to read.
+
+    Returns:
+        The non-empty descriptions of all sheets followed by the non-empty
+        text box texts of all sheets, in document order.
+    """
+    sheets = content.sheets
+    comments = [s.description for s in sheets if s.description]
+    comments.extend(b.text for s in sheets for b in s.text_boxes if b.text)
+    return comments

@@ -210,14 +210,22 @@ class RungSpec(SubstituteMixin):
 
 @dataclass
 class RoutineSpec(SubstituteMixin):
-    """One routine of an Add-On Instruction.
+    """One routine of an Add-On Instruction or a program.
 
     Attributes:
-        name: ``Logic``, ``Prescan``, ``Postscan`` or ``EnableInFalse``.
-        type_: ``"RLL"`` or ``"ST"``.
+        name: The routine name. In an AOI: ``Logic``, ``Prescan``,
+            ``Postscan`` or ``EnableInFalse``.
+        type_: ``"RLL"``, ``"ST"``, ``"FBD"`` or ``"SFC"``. Programs accept
+            all four; AOIs do not accept ``"SFC"``.
         rungs: The rungs of an RLL routine.
         lines: The lines of an ST routine.
         description: Routine description.
+        content: For FBD and SFC routines, the routine's ``<FBDContent>`` or
+            ``<SFCContent>`` element as L5X XML text, exactly as Studio
+            writes it (CDATA sections included), copied verbatim. Empty for
+            RLL and ST. Being a plain string it survives ``to_dict`` /
+            ``from_dict``, and ``substitute()`` applies to it like any other
+            string (so tag names inside a diagram are substituted).
     """
 
     name: str
@@ -225,6 +233,7 @@ class RoutineSpec(SubstituteMixin):
     rungs: list[RungSpec] = field(default_factory=list)
     lines: list[str] = field(default_factory=list)
     description: str = ""
+    content: str = ""
 
 
 @dataclass

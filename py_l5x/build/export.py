@@ -510,6 +510,7 @@ def _logic_of_spec_routines(routines: Iterable[Any]) -> list[tuple[str, bool]]:
     """
     out: list[tuple[str, bool]] = []
     for routine in routines:
+        # TODO: scan FBD/SFC ``routine.content`` for AOI calls and operands.
         out.extend((rung.text, False) for rung in routine.rungs)
         if routine.lines:
             out.append(("\n".join(routine.lines), True))

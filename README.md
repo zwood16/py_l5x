@@ -1393,6 +1393,8 @@ project.programs.rename("PeriodicProgram", "Periodic")
 project.programs.unschedule("Periodic")
 ```
 
+FBD and SFC routines are carried as XML: `RoutineSpec("Name", type_="FBD", content=...)` takes the routine's `<FBDContent>` (or `<SFCContent>`) element as L5X text, exactly as Studio writes it, and `Routine.to_spec()` fills it in verbatim. Programs accept RLL, ST, FBD and SFC routines; AOIs accept RLL, ST and FBD (Studio does not allow SFC in an AOI). Because `content` is a plain string, it survives `to_dict()`/`from_dict()` and `substitute()` renames tag names inside a diagram.
+
 `replace()` keeps the current data of tags whose type is unchanged and whose spec has no value. Studio's own program overwrite resets them. Produced/consumed tags and MESSAGE/AXIS/MOTION_GROUP tags can't be turned into specs yet.
 
 ### Component export

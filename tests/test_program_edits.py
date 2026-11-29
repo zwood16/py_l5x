@@ -257,64 +257,24 @@ class TestReplace:
         assert list(project.programs) == names
         assert {t: _scheduled(project, t) for t in project.tasks} == schedule
 
-    @staticmethod
-    def _unsupported_names() -> list[str]:
-        """List the programs the specs cannot rebuild yet.
-
-        TODO: FBD/SFC spec support. Programs with FBD/SFC routines are skipped
-        by the round trip test and covered by the strict xfail test below.
-
-        Returns:
-            The program names.
-        """
-        names = []
-        for name, program in _example().programs.items():
-            element = program._element
-            languages = {r.get("Type") for r in element.findall("Routines/Routine")}
-            if languages & {"FBD", "SFC"}:
-                names.append(name)
-        return names
-
-    @staticmethod
-    def _round_trip(name: str) -> None:
-        """Assert replace(to_spec()) leaves a program identical (minus L5K).
-
-        Args:
-            name: The program name.
-        """
-        project = _example()
-        before = project.programs[name]._element
-        expected = re.sub(
-            r'<Data Format="L5K">.*?</Data>\r\n',
-            "",
-            _serialize(before),
-            flags=re.DOTALL,
-        )
-        project.programs.replace(project.programs[name].to_spec())
-        assert _serialize(project.programs[name]._element) == expected, name
-
     def test_round_trip_every_program(self) -> None:
         """replace(to_spec()) leaves each program identical (minus L5K)."""
         reference = _example()
-        skipped = self._unsupported_names()
         for name in list(reference.programs):
             if reference.programs[name].protected_routines:
                 with pytest.raises(ValueError, match="source-protected"):
                     reference.programs[name].to_spec()
                 continue
-            if name in skipped:
-                continue
-            self._round_trip(name)
-
-    @pytest.mark.xfail(
-        strict=True, reason="FBD/SFC routines not supported by specs yet"
-    )
-    def test_round_trip_unsupported_programs(self) -> None:
-        """FBD/SFC programs should round trip (not yet supported)."""
-        names = self._unsupported_names()
-        assert names
-        for name in names:
-            self._round_trip(name)
+            project = _example()
+            before = project.programs[name]._element
+            expected = re.sub(
+                r'<Data Format="L5K">.*?</Data>\r\n',
+                "",
+                _serialize(before),
+                flags=re.DOTALL,
+            )
+            project.programs.replace(project.programs[name].to_spec())
+            assert _serialize(project.programs[name]._element) == expected, name
 
     def test_atomic_on_failure(self) -> None:
         """A bad spec leaves the document byte-identical."""

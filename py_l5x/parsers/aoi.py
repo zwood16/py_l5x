@@ -468,6 +468,7 @@ class AOIDefinition(BaseElement):
         )
         from py_l5x.parsers.atomic_types import ATOMIC_TYPES, default_radix
         from py_l5x.parsers.migrate import _raw_cdata
+        from py_l5x.writer import element_to_string
 
         element = self._element
         for child in element:
@@ -583,10 +584,11 @@ class AOIDefinition(BaseElement):
         routines = []
         for re_ in element.findall("Routines/Routine"):
             kind = re_.get("Type", "")
-            if kind not in ("RLL", "ST"):
+            if kind not in ("RLL", "ST", "FBD", "SFC"):
                 raise ValueError(
                     f"routine {re_.get('Name')!r}: unsupported type {kind}"
                 )
+            graphical = re_.find(f"{kind}Content") if kind in ("FBD", "SFC") else None
             routines.append(
                 RoutineSpec(
                     name=re_.get("Name", ""),
@@ -597,6 +599,9 @@ class AOIDefinition(BaseElement):
                     ],
                     lines=[_raw_cdata(line) for line in re_.findall("STContent/Line")],
                     description=text(re_, "Description"),
+                    content=(
+                        element_to_string(graphical) if graphical is not None else ""
+                    ),
                 )
             )
 
