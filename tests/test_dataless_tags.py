@@ -348,18 +348,18 @@ class TestAggregateWritesOnDataless:
 #: was added (plus the type_defaults and v38 fixtures, whose tags all carry data). No
 #: fixture tag lacks data, so none may change class.
 _FIXTURE_CLASSES = {
-    "IntegerTag": 173,
-    "FloatTag": 50,
-    "StructTag": 50,
+    "IntegerTag": 183,
+    "FloatTag": 52,
+    "StructTag": 115,
     "StringTag": 23,
-    "BoolTag": 14,
+    "BoolTag": 39,
     "TimeTag": 9,
     "DateTimeTag": 6,
-    "AliasTag": 4,
-    "ArrayTag": 14,
+    "AliasTag": 13,
+    "ArrayTag": 16,
     "MessageTag": 2,
     "MotionGroupTag": 1,
-    "AxisTag": 1,
+    "AxisTag": 3,
 }
 
 

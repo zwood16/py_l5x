@@ -50,6 +50,7 @@ from py_l5x.parsers.names import validate_new_name
 from py_l5x.parsers.routine import _check_rung_text, build_rung, build_st_line
 from py_l5x.parsers.schema import new_cdata_element
 from py_l5x.parsers.tag import _find_value_root, _operand_sort_key, _TagOverrides
+from py_l5x.parsers.utils import replace_cdata_sections
 
 if TYPE_CHECKING:
     from py_l5x.parsers.aoi import AOIDefinition
@@ -57,6 +58,7 @@ if TYPE_CHECKING:
 
 #: Names an AOI's routines may have, in the order Studio writes them.
 ROUTINE_NAMES = ("EnableInFalse", "Logic", "Postscan", "Prescan")
+_GRAPHICAL_ROOTS = {"FBD": "FBDContent", "SFC": "SFCContent"}
 _RESERVED = ("enablein", "enableout")
 _USAGES = ("Input", "Output", "InOut")
 _ACCESS = ("Read/Write", "Read Only", "None")
@@ -217,7 +219,7 @@ def _validate(spec: AOISpec) -> None:
             ``Input``/``Output`` parameter, a default on an ``InOut``, a
             missing ``Logic`` routine, routine names outside
             ``Logic``/``Prescan``/``Postscan``/``EnableInFalse``, mismatched
-            rungs/lines, or an invalid rung text.
+            rungs/lines/content (SFC is not allowed), or an invalid rung text.
     """
     validate_new_name(spec.name, [], "add-on instruction")
     seen: list[str] = []
@@ -256,16 +258,7 @@ def _validate(spec: AOISpec) -> None:
                 f"routine name must be one of {sorted(ROUTINE_NAMES)}, "
                 f"not {routine.name!r}"
             )
-        if routine.type_ not in ("RLL", "ST"):
-            raise ValueError(f"routine type must be 'RLL' or 'ST': {routine.type_!r}")
-        if routine.type_ == "RLL" and routine.lines:
-            raise ValueError(f"RLL routine {routine.name!r} cannot have ST lines")
-        if routine.type_ == "ST" and routine.rungs:
-            raise ValueError(f"ST routine {routine.name!r} cannot have rungs")
-        for rung in routine.rungs:
-            _check_rung_text(rung.text)
-        if any("\n" in line or "\r" in line for line in routine.lines):
-            raise ValueError("each ST line must be a single line")
+        check_routine_spec(routine, ("RLL", "ST", "FBD"))
     if len(set(names)) != len(names):
         raise ValueError("duplicate routine names")
 
@@ -468,6 +461,76 @@ def _local_tag(local: LocalTagSpec, registry: Any) -> ET.Element:
     return _fill(element, children)
 
 
+def check_routine_spec(routine: RoutineSpec, allowed: tuple[str, ...]) -> None:
+    """Check one routine spec (shared by the AOI and program builders).
+
+    Args:
+        routine: The routine.
+        allowed: The routine types the container accepts.
+
+    Raises:
+        ValueError: For an unsupported type, content on an RLL/ST routine,
+            rungs or lines on a routine of another language, an invalid rung
+            text, or a multi-line ST line. (FBD/SFC content is parsed and
+            checked by :func:`build_routine`.)
+    """
+    if routine.type_ not in allowed:
+        hint = ""
+        if routine.type_ == "SFC":
+            hint = " (Studio does not allow SFC routines in an add-on instruction)"
+        raise ValueError(
+            f"routine type must be one of {', '.join(allowed)}: {routine.type_!r}{hint}"
+        )
+    kind = routine.type_
+    if kind != "RLL" and routine.rungs:
+        raise ValueError(f"{kind} routine {routine.name!r} cannot have rungs")
+    if kind != "ST" and routine.lines:
+        raise ValueError(f"{kind} routine {routine.name!r} cannot have ST lines")
+    if kind in _GRAPHICAL_ROOTS:
+        _parse_content(routine)
+    elif routine.content:
+        raise ValueError(f"{kind} routine {routine.name!r} cannot have content")
+    for rung in routine.rungs:
+        _check_rung_text(rung.text)
+    if any("\n" in line or "\r" in line for line in routine.lines):
+        raise ValueError("each ST line must be a single line")
+
+
+def _parse_content(routine: RoutineSpec) -> ET.Element:
+    """Parse the ``content`` of an FBD or SFC routine spec.
+
+    Args:
+        routine: An FBD or SFC routine spec.
+
+    Returns:
+        The ``<FBDContent>`` or ``<SFCContent>`` element, with no tail.
+
+    Raises:
+        ValueError: If the content is empty, not well-formed XML, or its root
+            element does not match the routine type.
+    """
+    expected = _GRAPHICAL_ROOTS[routine.type_]
+    if not routine.content.strip():
+        raise ValueError(
+            f"{routine.type_} routine {routine.name!r} needs content "
+            f"(the <{expected}> XML)"
+        )
+    try:
+        element = ET.fromstring(replace_cdata_sections(routine.content.strip()))
+    except ET.ParseError as error:
+        raise ValueError(
+            f"{routine.type_} routine {routine.name!r}: content is not "
+            f"well-formed XML: {error}"
+        ) from error
+    if element.tag != expected:
+        raise ValueError(
+            f"{routine.type_} routine {routine.name!r}: content root must be "
+            f"<{expected}>, not <{element.tag}>"
+        )
+    element.tail = None
+    return element
+
+
 def build_routine(routine: RoutineSpec) -> ET.Element:
     """Build one ``<Routine>`` element (shared by AOI and program builders).
 
@@ -483,7 +546,9 @@ def build_routine(routine: RoutineSpec) -> ET.Element:
     children: list[ET.Element] = []
     if routine.description:
         children.append(new_cdata_element("Description", routine.description))
-    if routine.type_ == "RLL":
+    if routine.type_ in _GRAPHICAL_ROOTS:
+        content = _parse_content(routine)
+    elif routine.type_ == "RLL":
         content = _fill(
             ET.Element("RLLContent"),
             [

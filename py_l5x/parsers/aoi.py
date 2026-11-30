@@ -54,9 +54,11 @@ from py_l5x.parsers.base import (
     str_attr,
 )
 from py_l5x.parsers.datatype import find_type_users
+from py_l5x.parsers.fbd import FBDContent
 from py_l5x.parsers.names import validate_new_name
 from py_l5x.parsers.routine import RoutinesCollection
 from py_l5x.parsers.schema import insert_child, insert_child_at, remove_child
+from py_l5x.parsers.sfc import SFCContent
 from py_l5x.parsers.tag import (
     ArrayNode,
     AtomicNode,
@@ -468,6 +470,7 @@ class AOIDefinition(BaseElement):
         )
         from py_l5x.parsers.atomic_types import ATOMIC_TYPES, default_radix
         from py_l5x.parsers.migrate import _raw_cdata
+        from py_l5x.writer import element_to_string
 
         element = self._element
         for child in element:
@@ -583,10 +586,11 @@ class AOIDefinition(BaseElement):
         routines = []
         for re_ in element.findall("Routines/Routine"):
             kind = re_.get("Type", "")
-            if kind not in ("RLL", "ST"):
+            if kind not in ("RLL", "ST", "FBD", "SFC"):
                 raise ValueError(
                     f"routine {re_.get('Name')!r}: unsupported type {kind}"
                 )
+            graphical = re_.find(f"{kind}Content") if kind in ("FBD", "SFC") else None
             routines.append(
                 RoutineSpec(
                     name=re_.get("Name", ""),
@@ -597,6 +601,9 @@ class AOIDefinition(BaseElement):
                     ],
                     lines=[_raw_cdata(line) for line in re_.findall("STContent/Line")],
                     description=text(re_, "Description"),
+                    content=(
+                        element_to_string(graphical) if graphical is not None else ""
+                    ),
                 )
             )
 
@@ -756,9 +763,12 @@ class CallSite(NamedTuple):
         container_kind: ``"program"`` or ``"aoi"``.
         container: The program or AOI name.
         routine: The routine name.
-        language: ``"RLL"`` or ``"ST"``.
-        number: The rung number (RLL) or line number (ST).
-        text: The rung text or the ST line.
+        language: ``"RLL"``, ``"ST"``, ``"FBD"`` or ``"SFC"``.
+        number: The rung number (RLL), line number (ST), sheet number (FBD)
+            or the ID of the step, action or transition that owns the ST
+            block (SFC).
+        text: The rung text, the ST line, ``Name(operand)`` for an FBD
+            add-on instruction block, or the line of the SFC ST block.
     """
 
     container_kind: str
@@ -772,9 +782,13 @@ class CallSite(NamedTuple):
         """Describe the location for messages.
 
         Returns:
-            For example ``"program MainProgram routine Main rung 3"``.
+            For example ``"program MainProgram routine Main rung 3"``, or
+            ``"... routine Main sheet 1"`` (FBD) / ``"... routine Main element
+            14"`` (SFC).
         """
-        place = "rung" if self.language == "RLL" else "line"
+        place = {"RLL": "rung", "FBD": "sheet", "SFC": "element"}.get(
+            self.language, "line"
+        )
         return (
             f"{self.container_kind} {self.container} routine {self.routine} "
             f"{place} {self.number}"
@@ -861,6 +875,32 @@ def _logic(controller: ET.Element):
     for program in controller.findall("Programs/Program"):
         for routine in program.findall("Routines/Routine"):
             yield "program", program.get("Name", ""), routine
+
+
+def _sfc_line_holders(routine: ET.Element) -> list[tuple[int, list[ET.Element]]]:
+    """List the text holders of the embedded ST blocks of an SFC routine.
+
+    Args:
+        routine: A ``<Routine>``.
+
+    Returns:
+        ``(owner ID, holders)`` per block in document order, where each holder
+        is the ``CDataContent`` child of a ``<Line>`` (or the line itself when
+        it has none).
+    """
+    content = routine.find("SFCContent")
+    if content is None:
+        return []
+    return [
+        (
+            block.owner.id_,
+            [
+                line.find(CDATA_TAG) if line.find(CDATA_TAG) is not None else line
+                for line in block.owner._element.findall(f"{block.role}/STContent/Line")
+            ],
+        )
+        for block in SFCContent(content).st_blocks()
+    ]
 
 
 def _rung_text_element(rung: ET.Element) -> ET.Element | None:
@@ -1003,8 +1043,10 @@ class AOICollection(BaseCollection[AOIDefinition]):
     def call_sites(self, name: str) -> list[CallSite]:
         """List every place an instruction is called.
 
-        Searches the RLL rung text and the ST lines of every program and AOI
-        routine. A call is the name followed by optional spaces and ``(``,
+        Searches the RLL rung text, the ST lines, the FBD add-on instruction
+        blocks (by ``Name``) and the lines of the SFC embedded ST blocks
+        (action bodies, transition conditions, ...) of every program and AOI
+        routine. In ST and SFC a call is the name followed by optional spaces and ``(``,
         on identifier boundaries, not preceded by ``.``, and outside string
         literals and ST comments. Matching ignores case. A tag or member
         merely named like the instruction (``Name_state``, ``x.Name``,
@@ -1015,7 +1057,8 @@ class AOICollection(BaseCollection[AOIDefinition]):
 
         Returns:
             The call sites in document order (AOIs, then programs); a rung or
-            line with several calls is listed once.
+            line with several calls is listed once. An FBD site is numbered by
+            sheet, an SFC site by the ID of the owner of the ST block.
         """
         pattern = _call_pattern(name)
         sites: list[CallSite] = []
@@ -1049,6 +1092,31 @@ class AOICollection(BaseCollection[AOIDefinition]):
                                 "ST",
                                 int(line.get("Number", "0")),
                                 text,
+                            )
+                        )
+            fbd = routine.find("FBDContent")
+            if fbd is not None:
+                for sheet in FBDContent(fbd).sheets:
+                    for block in sheet.aoi_blocks:
+                        if block.name.lower() == name.lower():
+                            sites.append(
+                                CallSite(
+                                    kind,
+                                    container,
+                                    routine_name,
+                                    "FBD",
+                                    sheet.number,
+                                    f"{block.name}({block.operand})",
+                                )
+                            )
+            for owner_id, holders in _sfc_line_holders(routine):
+                texts = [h.text or "" for h in holders]
+                masked = _mask("\n".join(texts), st=True).split("\n")
+                for text, view in zip(texts, masked, strict=True):
+                    if pattern.search(view):
+                        sites.append(
+                            CallSite(
+                                kind, container, routine_name, "SFC", owner_id, text
                             )
                         )
         return sites
@@ -1092,6 +1160,18 @@ class AOICollection(BaseCollection[AOIDefinition]):
                 rewritten = rewrite(joined, True).split("\n")
                 for holder, text in zip(holders, rewritten, strict=True):
                     holder.text = text
+            fbd = routine.find("FBDContent")
+            if fbd is not None:
+                for sheet in FBDContent(fbd).sheets:
+                    for block in sheet.aoi_blocks:
+                        if block.name.lower() == old.lower():
+                            block.name = new
+            for _owner_id, block_holders in _sfc_line_holders(routine):
+                if block_holders:
+                    joined = "\n".join(h.text or "" for h in block_holders)
+                    rewritten = rewrite(joined, True).split("\n")
+                    for holder, text in zip(block_holders, rewritten, strict=True):
+                        holder.text = text
 
     # ------------------------------------------------------------------
     # Edits

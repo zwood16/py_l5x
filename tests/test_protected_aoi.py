@@ -221,8 +221,12 @@ class TestRoutines:
             project.programs["AnotherProgram"].to_spec()
 
     def test_logic_text_ignores_encoded(self, project: Project) -> None:
-        """Logic text lists readable routines only."""
-        assert ROUTINE not in project.programs["AnotherProgram"].logic_text()
+        """Logic text has no section for the encoded routine.
+
+        The routine name can still appear in a JSR rung of a readable routine.
+        """
+        text = project.programs["AnotherProgram"].logic_text()
+        assert f"Routine: {ROUTINE}" not in text
 
 
 class TestRegistry:

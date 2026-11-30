@@ -130,13 +130,22 @@ class TestMainTask:
             "MainProgram",
             "AnotherProgram",
             "Robot",
+            "SFC_GearChange",
+            "Add_Cream_M2",
+            "Add_Egg_M2",
+            "Add_Milk_M2",
+            "Add_Sugar_M2",
+            "Agitate_M2",
+            "Heat_M2",
+            "Recipe_Ops",
         )
 
     def test_programs_mapping(self, main_task: Task) -> None:
         """task.programs is a Mapping keyed by program name."""
         programs = main_task.programs
-        assert len(programs) == 3
-        assert list(programs) == ["MainProgram", "AnotherProgram", "Robot"]
+        assert len(programs) == 11
+        assert list(programs) == list(main_task.scheduled_program_names)
+        assert list(programs)[:3] == ["MainProgram", "AnotherProgram", "Robot"]
 
     def test_programs_returns_program_instances(self, main_task: Task) -> None:
         """task.programs["MainProgram"] is a Program instance."""
@@ -208,13 +217,17 @@ class TestPeriodicTask:
         assert periodic_task.description == "Periodic type task with a 10ms rate"
 
     def test_scheduled_program_names(self, periodic_task: Task) -> None:
-        """Single scheduled program."""
-        assert periodic_task.scheduled_program_names == ("PeriodicProgram",)
+        """Scheduled programs are in XML order."""
+        assert periodic_task.scheduled_program_names == (
+            "PeriodicProgram",
+            "TankLevel",
+            "ProcessSimulation",
+        )
 
     def test_programs_mapping(self, periodic_task: Task) -> None:
-        """task.programs contains the single scheduled program."""
+        """task.programs contains the scheduled programs."""
         programs = periodic_task.programs
-        assert len(programs) == 1
+        assert len(programs) == 3
         assert "PeriodicProgram" in programs
 
 

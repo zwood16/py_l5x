@@ -872,6 +872,7 @@ class TestAOIParameterDispatch:
             "BOOL": AOIParameterBoolTag,
             "DINT": AOIParameterIntegerTag,
             "SINT": AOIParameterIntegerTag,
+            "REAL": AOIParameterFloatTag,
         }
         seen: set[type[AOIParameter]] = set()
         for aoi_name in aoi_types:

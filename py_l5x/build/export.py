@@ -69,7 +69,7 @@ from collections.abc import Iterable
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from py_l5x.build.aoi import _NoTypes, build_aoi
+from py_l5x.build.aoi import _NoTypes, _parse_content, build_aoi
 from py_l5x.build.datatype import _dependency_type, _fill, build_datatype
 from py_l5x.build.program import build_program
 from py_l5x.build.specs import AOISpec, DataTypeSpec, ProgramSpec, TagSpec
@@ -77,11 +77,22 @@ from py_l5x.build.tag import build_tag
 from py_l5x.parsers.aoi import AOIDefinition, ProtectedAOI, _call_pattern, _mask
 from py_l5x.parsers.atomic_types import ATOMIC_TYPES
 from py_l5x.parsers.datatype import DataType
+from py_l5x.parsers.fbd import (
+    FBDJSR,
+    FBDRET,
+    FBDSBR,
+    FBDAddOnInstruction,
+    FBDBlock,
+    FBDContent,
+    FBDInputRef,
+    FBDOutputRef,
+)
 from py_l5x.parsers.layout import builtin_table
 from py_l5x.parsers.migrate import _raw_cdata
 from py_l5x.parsers.program import Program
 from py_l5x.parsers.project import Project
 from py_l5x.parsers.routine import ProtectedRoutine, Routine, Rung
+from py_l5x.parsers.sfc import SFCContent
 from py_l5x.parsers.tag import Tag
 
 
@@ -496,7 +507,68 @@ def _logic_of(routine: ET.Element, only: list[ET.Element] | None = None):
     lines = routine.findall("STContent/Line")
     if lines and only is None:
         out.append(("\n".join(_raw_cdata(line) for line in lines), True))
+    if only is None:
+        for tag in ("FBDContent", "SFCContent"):
+            content = routine.find(tag)
+            if content is not None:
+                out.extend(_graphical_logic(content))
     return out
+
+
+def _graphical_logic(content: ET.Element) -> list[tuple[str, bool]]:
+    """Translate FBD or SFC content into ``(text, is_st)`` pairs.
+
+    FBD blocks become call-like text (``PIDE(operand, arrays...)``) and add-on
+    instruction blocks ``Name(operand, inout arguments...)``, so AOI calls and
+    operands are found the same way as in ladder. Other operands (IRef, ORef,
+    JSR/SBR/RET parameters, autotune tags) are plain entries. SFC embedded ST
+    blocks are ST entries; step, action, transition and stop operands are
+    plain entries.
+
+    Args:
+        content: An ``<FBDContent>`` or ``<SFCContent>`` element.
+
+    Returns:
+        ``(text, is_st)`` pairs; empty for any other element.
+    """
+    out: list[tuple[str, bool]] = []
+    if content.tag == "FBDContent":
+        for el in FBDContent(content).elements:
+            if isinstance(el, FBDBlock):
+                args = ", ".join([el.operand, *el.arrays.values()])
+                out.append((f"{el.type_}({args})", False))
+                if el.autotune_tag:
+                    out.append((el.autotune_tag, False))
+            elif isinstance(el, FBDAddOnInstruction):
+                args = ", ".join([el.operand, *el.inout_parameters.values()])
+                out.append((f"{el.name}({args})", False))
+            elif isinstance(el, FBDInputRef | FBDOutputRef):
+                out.append((el.operand, False))
+            elif isinstance(el, FBDJSR):
+                out.extend((item, False) for item in (*el.inputs, *el.returns))
+            elif isinstance(el, FBDSBR):
+                out.extend((item, False) for item in el.returns)
+            elif isinstance(el, FBDRET):
+                out.extend((item, False) for item in el.inputs)
+    elif content.tag == "SFCContent":
+        sfc = SFCContent(content)
+        out.extend((block.text, True) for block in sfc.st_blocks())
+        out.extend((name, False) for name in sfc.operands())
+    return out
+
+
+def _graphical_spec_logic(routine: Any) -> list[tuple[str, bool]]:
+    """Translate the FBD or SFC ``content`` of a routine spec.
+
+    Args:
+        routine: A ``RoutineSpec``.
+
+    Returns:
+        ``(text, is_st)`` pairs; empty for other routine types.
+    """
+    if routine.type_ not in ("FBD", "SFC") or not routine.content.strip():
+        return []
+    return _graphical_logic(_parse_content(routine))
 
 
 def _logic_of_spec_routines(routines: Iterable[Any]) -> list[tuple[str, bool]]:
@@ -513,6 +585,7 @@ def _logic_of_spec_routines(routines: Iterable[Any]) -> list[tuple[str, bool]]:
         out.extend((rung.text, False) for rung in routine.rungs)
         if routine.lines:
             out.append(("\n".join(routine.lines), True))
+        out.extend(_graphical_spec_logic(routine))
     return out
 
 
