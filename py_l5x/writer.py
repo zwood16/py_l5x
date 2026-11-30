@@ -15,6 +15,7 @@ text is escaped by ElementTree, so the pattern can only match real tags.
 After CDATA restoration, raw ``>`` may appear in text.
 """
 
+import copy
 import os
 import re
 import xml.etree.ElementTree as ET
@@ -63,6 +64,47 @@ def _restore_cdata(match: re.Match) -> str:
     return f"<![CDATA[{text}]]>"
 
 
+def _serialize(element: ET.Element, newline: str) -> str:
+    """Serialize one element with the writer's rules (no document framing).
+
+    Args:
+        element: The element. Its tail is included by ElementTree, so callers
+            pass an element with no tail.
+        newline: Line ending used in the output.
+
+    Returns:
+        The serialized element, ``" />"`` fixed, CDATA restored and newlines
+        normalized.
+    """
+    body = ET.tostring(element, encoding="unicode")
+    body = body.replace(" />", "/>")
+    body = _CDATA_ELEMENT_RE.sub(_restore_cdata, body)
+    body = body.replace("\r\n", "\n").replace("\r", "\n")
+    if newline != "\n":
+        body = body.replace("\n", newline)
+    return body
+
+
+def element_to_string(element: ET.Element, *, newline: str = "\n") -> str:
+    """Serialize one element to L5X text.
+
+    Uses the same rules as :func:`to_string` (empty elements as ``<Foo/>``,
+    CDATA sections restored, newlines normalized) but writes no XML
+    declaration and no trailing newline. The element's tail is not included
+    and the element is not modified.
+
+    Args:
+        element: The element to serialize.
+        newline: Line ending used in the output.
+
+    Returns:
+        The element's text.
+    """
+    detached = copy.copy(element)
+    detached.tail = None
+    return _serialize(detached, newline)
+
+
 def to_string(root: ET.Element, *, newline: str = "\r\n") -> str:
     """Serialize an element tree to full L5X document text.
 
@@ -76,14 +118,7 @@ def to_string(root: ET.Element, *, newline: str = "\r\n") -> str:
     Returns:
         The XML declaration, the serialized root and a trailing newline.
     """
-    body = ET.tostring(root, encoding="unicode")
-    body = body.replace(" />", "/>")
-    body = _CDATA_ELEMENT_RE.sub(_restore_cdata, body)
-    text = f"{_XML_DECLARATION}\n{body}\n"
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
-    if newline != "\n":
-        text = text.replace("\n", newline)
-    return text
+    return f"{_XML_DECLARATION}{newline}{_serialize(root, newline)}{newline}"
 
 
 def to_bytes(root: ET.Element, *, bom: bool = True, newline: str = "\r\n") -> bytes:

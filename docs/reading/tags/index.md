@@ -35,9 +35,19 @@ for name, tag in project.controller_tags.items():
 ```
 
 ```bash
+Add_Cream_M2 PHASE Base
+Add_Egg_M2 PHASE Base
+Add_Milk_M2 PHASE Base
+Add_Sugar_M2 PHASE Base
+Agitate_M2 PHASE Base
+aixs0_MSF MOTION_INSTRUCTION Base
 ALLOWABLE_ALARMS robotAlarmCode Base
+axis0 AXIS_VIRTUAL Base
+...
 consumed_tag DINT Consumed
+FlowIntoTank REAL Base
 fromNormal_reset BOOL Base
+...
 message_data DINT Base
 message_tag MESSAGE Base
 produced_tag DINT Produced

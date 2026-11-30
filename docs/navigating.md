@@ -28,7 +28,9 @@ Project
 │   ├── tags            → TagsCollection        (program-local, keyed by name)
 │   ├── routines        → RoutinesCollection    (keyed by name)
 │   │   ├── rungs       → list[Rung]            (RLL routines)
-│   │   └── st_lines    → list[StLine]          (ST routines)
+│   │   ├── st_lines    → list[StLine]          (ST routines)
+│   │   ├── fbd         → FBDContent | None     (FBD routines)
+│   │   └── sfc         → SFCContent | None     (SFC routines)
 │   └── protected_routines → ProtectedRoutinesCollection (source-protected routines)
 └── tasks               → TasksCollection       (keyed by name)
 ```
@@ -69,12 +71,22 @@ for name in project.programs:
 ```
 
 ```bash
+Add_Cream_M2
+Add_Egg_M2
+Add_Milk_M2
+Add_Sugar_M2
+Agitate_M2
 AnotherProgram
 EventProgram
+Heat_M2
 MainProgram
 PeriodicProgram
+ProcessSimulation
+Recipe_Ops
 Robot
 SafetyProgram
+SFC_GearChange
+TankLevel
 Unscheduled
 ```
 

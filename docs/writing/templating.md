@@ -76,11 +76,11 @@ instances = [{"Motor1": f"Motor{i}", "M1_": f"M{i}_"} for i in range(2, 11)]
 for spec in stamp(base, instances):
     project.programs.add(spec, task="MainTask")
 
-print(project.tasks["MainTask"].scheduled_program_names)
+print(project.tasks["MainTask"].scheduled_program_names[-9:])
 ```
 
 ```bash
-('MainProgram', 'AnotherProgram', 'Robot', 'Motor2', 'Motor3', 'Motor4', 'Motor5', 'Motor6', 'Motor7', 'Motor8', 'Motor9', 'Motor10')
+('Motor2', 'Motor3', 'Motor4', 'Motor5', 'Motor6', 'Motor7', 'Motor8', 'Motor9', 'Motor10')
 ```
 
 ```python

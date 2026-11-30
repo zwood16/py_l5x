@@ -102,9 +102,9 @@ print(string_tag.members["LEN"])
 ```
 
 ```bash
-'text from a string'
+''
 IntegerNode('DINT', path='.LEN')
-  value: 18
+  value: 0
 ```
 
 !!! note

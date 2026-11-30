@@ -54,6 +54,20 @@ def _spec(name: str = "Fresh", **changes) -> ProgramSpec:
     return spec
 
 
+# Programs scheduled after the originals in the example export.
+_MAIN_TAIL = [
+    "SFC_GearChange",
+    "Add_Cream_M2",
+    "Add_Egg_M2",
+    "Add_Milk_M2",
+    "Add_Sugar_M2",
+    "Agitate_M2",
+    "Heat_M2",
+    "Recipe_Ops",
+]
+_PERIODIC = ["PeriodicProgram", "TankLevel", "ProcessSimulation"]
+
+
 def _scheduled(project: Project, task: str) -> list[str]:
     """List the programs scheduled in a task.
 
@@ -309,7 +323,7 @@ class TestRemoveRename:
         project.programs.remove("AnotherProgram")
         assert "AnotherProgram" not in project.programs
         assert "AnotherProgram" not in _scheduled(project, "MainTask")
-        assert _scheduled(project, "MainTask") == ["MainProgram", "Robot"]
+        assert _scheduled(project, "MainTask") == ["MainProgram", "Robot", *_MAIN_TAIL]
         assert "AnotherProgram" not in loads(project.to_string()).programs
 
     def test_remove_unscheduled_and_missing(self) -> None:
@@ -329,8 +343,9 @@ class TestRemoveRename:
             "MainProgram",
             "AnotherProgram",
             "RobotCell",
+            *_MAIN_TAIL,
         ]
-        assert list(project.tasks["MainTask"].programs)[-1] == "RobotCell"
+        assert list(project.tasks["MainTask"].programs)[2] == "RobotCell"
         assert loads(project.to_string()).programs["RobotCell"].name == "RobotCell"
 
     def test_rename_case_only(self) -> None:
@@ -358,9 +373,12 @@ class TestSchedule:
         """An unscheduled program can be scheduled and unscheduled again."""
         project = _example()
         project.programs.schedule("Unscheduled", "PeriodicTask")
-        assert _scheduled(project, "PeriodicTask") == ["PeriodicProgram", "Unscheduled"]
+        assert _scheduled(project, "PeriodicTask") == [
+            *_PERIODIC,
+            "Unscheduled",
+        ]
         assert project.programs.unschedule("Unscheduled") == "PeriodicTask"
-        assert _scheduled(project, "PeriodicTask") == ["PeriodicProgram"]
+        assert _scheduled(project, "PeriodicTask") == _PERIODIC
 
     def test_already_scheduled(self) -> None:
         """A program can be scheduled in at most one task."""
@@ -393,4 +411,8 @@ class TestSchedule:
         project.programs.unschedule("Robot")
         project.programs.schedule("Robot", "SafetyTask")
         assert _scheduled(project, "SafetyTask") == ["SafetyProgram", "Robot"]
-        assert _scheduled(project, "MainTask") == ["MainProgram", "AnotherProgram"]
+        assert _scheduled(project, "MainTask") == [
+            "MainProgram",
+            "AnotherProgram",
+            *_MAIN_TAIL,
+        ]

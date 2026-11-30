@@ -17,15 +17,6 @@ FIXTURES = Path(__file__).parent / "fixtures"
 #: UDT name (``ZZZZZZZZZZrobotUIns0`` instead of ``ZZZZZZZZZZrobotUI0``).
 STALE_HOST_UDTS = {"robotUI", "robotUO"}
 
-#: User UDTs whose example.L5X / simple_example.L5X export lacks the
-#: <Dependencies> element Studio writes when asked for dependencies.
-NO_DEPENDENCIES_IN_EXPORT = {
-    "A_UDT",
-    "GenericRobotInputs",
-    "GenericRobotIO",
-    "GenericRobotOutputs",
-}
-
 
 def _user_types(file: str) -> list[str]:
     """List the user UDT names in a fixture.
@@ -107,23 +98,23 @@ class TestGoldenRebuild:
 
     @pytest.mark.parametrize("name", _user_types("example.L5X"))
     def test_example(self, name: str) -> None:
-        """Every user UDT in example.L5X rebuilds identically (see exceptions)."""
+        """Every user UDT in example.L5X rebuilds identically."""
         project = load(str(FIXTURES / "example.L5X"))
         built = _rebuild(project, name)
         if name in STALE_HOST_UDTS:
             _fix_stale_hosts(built, project.data_types[name]._element)
-        if name in NO_DEPENDENCIES_IN_EXPORT:
-            dependencies = built.find("Dependencies")
-            assert dependencies is not None
-            built.remove(dependencies)
-            built[-1].tail = "\n"
         assert first_difference(built, project.data_types[name]._element) is None
 
     def test_dependencies_match_studio_export(self) -> None:
-        """The dependencies we add to example.L5X types match type_defaults'."""
+        """Dependencies in example.L5X match those in type_defaults."""
         example = load(str(FIXTURES / "example.L5X"))
         golden = load(str(FIXTURES / "type_defaults_Tags.L5X"))
-        for name in NO_DEPENDENCIES_IN_EXPORT:
+        for name in (
+            "A_UDT",
+            "GenericRobotInputs",
+            "GenericRobotIO",
+            "GenericRobotOutputs",
+        ):
             built = _rebuild(example, name).find("Dependencies")
             studio = golden.data_types[name]._element.find("Dependencies")
             assert first_difference(built, studio) is None

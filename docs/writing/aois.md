@@ -86,6 +86,8 @@ Logic
 XIC(t.DN)OTE(Running);
 ```
 
+AOI routines can be RLL, ST or FBD. An FBD routine is carried as XML in `RoutineSpec(..., type_="FBD", content=...)`, the same way as in [program specs](programs.md#fbd-and-sfc-routines). SFC routines are not allowed, because Studio does not support SFC in an AOI.
+
 ## Changing an existing AOI
 
 Get the definition as a spec with `to_spec()`, edit it, and pass it to `replace()`. Instances are migrated by parameter name. Here `Debounce` gains a `hold` parameter, and the `debounce` instance inside `GenericInput` gains the matching member:

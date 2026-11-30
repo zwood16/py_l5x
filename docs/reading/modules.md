@@ -31,7 +31,7 @@ Test_Safety_Input: 5069-IB8S/A
 Fast_Local_Input: 5069-IB16F/A
 ShopRobot: ETHERNET-MODULE
 AnotherPLC: 5069-L306ER
-ValveBank:
+ValveBank: EX600-SEN7/8
 Test_Servo_Drive: 2198-H003-ERS2
 PointIO: 1734-AENTR/B
 PointIO_Input: 1734-IB8/C

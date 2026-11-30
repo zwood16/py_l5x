@@ -4,6 +4,12 @@ This module parses ``<Routine>`` elements and their logic bodies:
 
 - Ladder routines (``Type=\"RLL\"``) via ``RLLContent/Rung``.
 - Structured Text routines (``Type=\"ST\"``) via ``STContent/Line``.
+- Function Block Diagram (``FBD``) and Sequential Function Chart (``SFC``)
+  routines via :attr:`Routine.fbd` / :attr:`Routine.sfc`, read-only views from
+  :mod:`py_l5x.parsers.fbd` and :mod:`py_l5x.parsers.sfc`. Their
+  :meth:`Routine.as_text`, :meth:`Routine.comments` and :meth:`Routine.logic`
+  render the diagram as plain text (elements, wires/links, text boxes); the
+  rendering helpers live next to the wrappers in those modules.
 
 The same XML shape is used under both ``Programs/Program/Routines`` and
 ``AddOnInstructionDefinitions/AddOnInstructionDefinition/Routines``, so this
@@ -31,12 +37,19 @@ from py_l5x.parsers.base import (
     int_attr,
     str_attr,
 )
+from py_l5x.parsers.fbd import FBDContent, _fbd_as_text, _fbd_comments, _fbd_logic
 from py_l5x.parsers.names import validate_new_name
 from py_l5x.parsers.schema import (
     insert_child,
     insert_child_at,
     new_cdata_element,
     remove_child,
+)
+from py_l5x.parsers.sfc import (
+    SFCContent,
+    _sfc_as_text,
+    _sfc_comments,
+    _sfc_logic,
 )
 from py_l5x.parsers.utils import cdata_text
 
@@ -231,6 +244,28 @@ class Routine(BaseElement):
         return [StLine(el) for el in self._element.findall("STContent/Line")]
 
     @property
+    def fbd(self) -> FBDContent | None:
+        """The Function Block Diagram content of an FBD routine.
+
+        Returns:
+            An :class:`~py_l5x.parsers.fbd.FBDContent` view, or ``None`` when
+            the routine has no ``<FBDContent>`` (any non-FBD routine).
+        """
+        content = self._element.find("FBDContent")
+        return FBDContent(content) if content is not None else None
+
+    @property
+    def sfc(self) -> SFCContent | None:
+        """The Sequential Function Chart content of an SFC routine.
+
+        Returns:
+            An :class:`~py_l5x.parsers.sfc.SFCContent` view, or ``None`` when
+            the routine has no ``<SFCContent>`` (any non-SFC routine).
+        """
+        content = self._element.find("SFCContent")
+        return SFCContent(content) if content is not None else None
+
+    @property
     def st_code(self) -> str:
         """Structured Text routine body as a newline-joined string.
 
@@ -365,19 +400,21 @@ class Routine(BaseElement):
     def to_spec(self) -> RoutineSpec:
         """Convert this routine to a spec that rebuilds it.
 
-        Rung and line text and comments are read as raw CDATA.
+        Rung and line text and comments are read as raw CDATA. FBD and SFC
+        content is copied verbatim as XML text.
 
         Returns:
             A :class:`~py_l5x.build.specs.RoutineSpec`.
 
         Raises:
-            ValueError: For a routine that is neither RLL nor ST.
+            ValueError: For a routine that is not RLL, ST, FBD or SFC.
         """
         from py_l5x.build.specs import RoutineSpec, RungSpec
         from py_l5x.parsers.migrate import _raw_cdata
+        from py_l5x.writer import element_to_string
 
         kind = self.type_
-        if kind not in ("RLL", "ST"):
+        if kind not in ("RLL", "ST", "FBD", "SFC"):
             raise ValueError(f"routine {self.name!r}: unsupported type {kind!r}")
 
         def text(parent: ET.Element, tag: str) -> str:
@@ -385,6 +422,11 @@ class Routine(BaseElement):
             return _raw_cdata(found) if found is not None else ""
 
         element = self._element
+        content = ""
+        if kind in ("FBD", "SFC"):
+            graphical = element.find(f"{kind}Content")
+            if graphical is not None:
+                content = element_to_string(graphical)
         return RoutineSpec(
             name=self.name,
             type_=kind,
@@ -394,6 +436,7 @@ class Routine(BaseElement):
             ],
             lines=[_raw_cdata(line) for line in element.findall("STContent/Line")],
             description=text(element, "Description"),
+            content=content,
         )
 
     @property
@@ -436,8 +479,24 @@ class Routine(BaseElement):
 
         For ST routines, lines are joined in order as plain structured text.
 
+        For FBD routines, each sheet is rendered as a ``Sheet <n>: <description>``
+        header followed by ``Elements`` (``Block 2: ADD(ADD_01)``), ``Wires``
+        (``ADD_01.Dest -> HLL_01.In``, ``(feedback)`` suffix for feedback wires)
+        and ``Text`` (text boxes) sections; empty sections are omitted and
+        sheets are separated by a blank line. Wire endpoints are named by tag
+        operand (``ICon:<Name>`` / ``OCon:<Name>`` for connectors, else
+        ``<Type>#<id>``).
+
+        For SFC routines, the elements come in document order (``Step``,
+        indented ``Action`` and ST lines, ``Transition`` with its condition,
+        ``Branch``, ``Stop``, ``SbrRet``), then a ``Links`` section
+        (``<from> -> <to>``, branches as ``Branch#<id>`` and legs as
+        ``Branch#<id>.Leg#<id>``), then a ``Text`` section. Embedded ST is
+        printed verbatim. Indentation is two spaces per level.
+
         Returns:
-            A formatted routine text block suitable for quick inspection.
+            A formatted routine text block suitable for quick inspection;
+            empty for routines of other types or without FBD/SFC content.
         """
         if self.type_ == "RLL":
             blocks: list[str] = []
@@ -454,6 +513,13 @@ class Routine(BaseElement):
         if self.type_ == "ST":
             return self.st_code
 
+        fbd = self.fbd
+        if fbd is not None:
+            return _fbd_as_text(fbd)
+        sfc = self.sfc
+        if sfc is not None:
+            return _sfc_as_text(sfc)
+
         return ""
 
     def print_text(self) -> None:
@@ -467,11 +533,21 @@ class Routine(BaseElement):
         For ST routines, both ``//`` single-line comments and ``(* ... *)``
         block comments are extracted. Comment markers inside single-quoted
         string literals are ignored.
+
+        For FBD routines, the sheet descriptions come first, then the text box
+        texts. For SFC routines, the text box texts come first, then the ST
+        comments of every embedded ST block (actions, conditions, presets).
         """
         if self.type_ == "RLL":
             return [rung.comment for rung in self.rungs if rung.comment]
         if self.type_ == "ST":
             return self._extract_st_comments(self.st_code)
+        fbd = self.fbd
+        if fbd is not None:
+            return _fbd_comments(fbd)
+        sfc = self.sfc
+        if sfc is not None:
+            return _sfc_comments(sfc, self._extract_st_comments)
         return []
 
     @property
@@ -482,7 +558,14 @@ class Routine(BaseElement):
         skipping empty rungs. For ST routines, the code is returned with
         ``//`` and ``(* ... *)`` comments removed; single-quoted string
         literals are preserved. Blank lines are dropped and leading
-        indentation is kept. Other routine types return an empty list.
+        indentation is kept.
+
+        For FBD routines, the lines of the ``Elements`` and ``Wires`` sections
+        of :meth:`as_text` for all sheets (no headers, no indentation, no text
+        boxes). For SFC routines, one string per element header or embedded ST
+        line as in :meth:`as_text`, with ST comments and blank lines removed
+        and indentation dropped, but without the ``Links`` and ``Text``
+        sections. Other routine types return an empty list.
 
         Returns:
             A list of logic strings, one per rung or ST line.
@@ -491,6 +574,12 @@ class Routine(BaseElement):
             return [rung.text for rung in self.rungs if rung.text]
         if self.type_ == "ST":
             return self._strip_st_comments(self.st_code).splitlines()
+        fbd = self.fbd
+        if fbd is not None:
+            return _fbd_logic(fbd)
+        sfc = self.sfc
+        if sfc is not None:
+            return _sfc_logic(sfc, self._strip_st_comments)
         return []
 
     @staticmethod

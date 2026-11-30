@@ -27,6 +27,8 @@ FanucAlarmLookup 1.0
 FanucPNS 1.0
 SeqCtrl 3.3
 FanucRobot 1.4
+LoopSimulation 1.0
+TankLevelSimulation 1.0
 ```
 
 ## Parameters and Local Tags

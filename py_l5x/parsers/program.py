@@ -187,7 +187,10 @@ class Program(BaseElement):
                   <rung text>
 
               and Structured Text (``ST``) routines are rendered line-by-line.
-            - Routines of any other type have no body; they are shown as
+            - Function Block Diagram and SFC routines are rendered as the
+              diagram text of :meth:`Routine.as_text`.
+            - Routines with no renderable body (other types, or FBD/SFC
+              without content) are shown as
               ``[Unsupported routine type: <type>]`` instead.
 
         Returns:

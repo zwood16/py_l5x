@@ -49,4 +49,12 @@ Programs:
 MainProgram
 AnotherProgram
 Robot
+SFC_GearChange
+Add_Cream_M2
+Add_Egg_M2
+Add_Milk_M2
+Add_Sugar_M2
+Agitate_M2
+Heat_M2
+Recipe_Ops
 ```

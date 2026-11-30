@@ -89,32 +89,32 @@ Without a `task`, the new program is unscheduled, which is what Studio does on i
 
 ```python
 task = project.tasks["MainTask"]
-print(task.scheduled_program_names)
+print("Motor1" in task.scheduled_program_names)
 
 project.programs.remove("Motor1")  # start over, to add it scheduled
 project.programs.add(spec, task="MainTask")
-print(task.scheduled_program_names)
+print(task.scheduled_program_names[-3:])  # new programs are scheduled last
 ```
 
 ```bash
-('MainProgram', 'AnotherProgram', 'Robot')
-('MainProgram', 'AnotherProgram', 'Robot', 'Motor1')
+False
+('Heat_M2', 'Recipe_Ops', 'Motor1')
 ```
 
 `unschedule()` removes a program from its task and returns the task's name (or `None` if it was not scheduled, in which case nothing changes). `schedule()` puts it back.
 
 ```python
 print(project.programs.unschedule("Motor1"))
-print(task.scheduled_program_names)
+print("Motor1" in task.scheduled_program_names)
 
 project.programs.schedule("Motor1", "MainTask")
-print(task.scheduled_program_names)
+print(task.scheduled_program_names[-3:])
 ```
 
 ```bash
 MainTask
-('MainProgram', 'AnotherProgram', 'Robot')
-('MainProgram', 'AnotherProgram', 'Robot', 'Motor1')
+False
+('Heat_M2', 'Recipe_Ops', 'Motor1')
 ```
 
 A program can be scheduled in at most one task: `schedule()` raises `ValueError` if it already is, and `KeyError` if the program or task does not exist. `remove()` deletes a program together with its scheduling.
@@ -132,13 +132,13 @@ print(spec.name, len(spec.tags))
 
 project.programs.replace(spec)
 print(project.programs["MainProgram"].tags["a_timer"].members["PRE"].value)
-print(task.scheduled_program_names)
+print("MainProgram" in task.scheduled_program_names)
 ```
 
 ```bash
 MainProgram 37
 1234
-('MainProgram', 'AnotherProgram', 'Robot', 'Motor1')
+True
 ```
 
 `replace()` keeps the current data of tags whose type and dimensions are unchanged and whose spec has no value. Studio's own program overwrite resets them. If the type or dimensions changed, or the spec has a value, the data comes from the spec. The change is all or nothing.
@@ -155,6 +155,14 @@ MainProgram 37
     ValueError: program 'AnotherProgram': routine 'SequenceRoutine_Protected' is source-protected; it cannot be converted to a spec
     ```
 
+## FBD and SFC routines
+
+FBD and SFC routines are carried as XML: `RoutineSpec("Name", type_="FBD", content=...)` takes the routine's `<FBDContent>` (or `<SFCContent>`) element as L5X text, exactly as Studio writes it, and `Routine.to_spec()` fills it in verbatim. Programs accept RLL, ST, FBD and SFC routines. Because `content` is a plain string, it survives `to_dict()`/`from_dict()`, and `substitute()` renames tag names inside a diagram (see [Templating](templating.md)).
+
+!!! note
+
+    Add-On Instructions accept RLL, ST and FBD routines, but not SFC, because Studio does not allow SFC in an AOI.
+
 ## Renaming
 
 `rename()` changes the program's name and updates its task scheduling entries. A case-only change of the program's own name works.
@@ -165,7 +173,7 @@ print(project.tasks["PeriodicTask"].scheduled_program_names)
 ```
 
 ```bash
-('Periodic',)
+('Periodic', 'TankLevel', 'ProcessSimulation')
 ```
 
 !!! warning

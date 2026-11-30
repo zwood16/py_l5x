@@ -36,9 +36,10 @@ Project('Example_PLC')
   Firmware:     37.11
   Data Types:   9
   Modules:      17
-  AOIs:         6
-  Controller Tags: 9
-  Programs:     7
+  AOIs:         8
+  Protected AOIs: 1
+  Controller Tags: 35
+  Programs:     17
   Tasks:        4
 ```
 

@@ -26,8 +26,8 @@ ControllerInfo('Example_PLC')
   processor_type = '5069-L310ERMS3'
   major_rev = '37'
   minor_rev = '11'
-  project_creation_date = 'Tue Jun 30 10:14:37 2026'
-  last_modified_date = 'Mon Oct 19 17:30:00 2026'
+  project_creation_date = 'Tue Jun 30 08:14:37 2026'
+  last_modified_date = 'Sat Nov 28 22:11:08 2026'
   project_sn = '16#0000_0000'
   safety_info: SafetyInfo(SafetyLevel='SIL3/PLe')
   time_synchronize: TimeSynchronize(PTPEnable=True)

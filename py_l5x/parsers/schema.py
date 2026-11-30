@@ -48,7 +48,7 @@ CHILD_ORDER: dict[str, tuple[str, ...]] = {
         "Dependencies",
     ),
     "Program": ("Description", "Tags", "Routines"),
-    "Routine": ("Description", "RLLContent", "STContent"),
+    "Routine": ("Description", "RLLContent", "FBDContent", "SFCContent", "STContent"),
     "Rung": ("Comment", "Text"),
     "Task": ("Description", "EventInfo", "ScheduledPrograms"),
     "Module": (

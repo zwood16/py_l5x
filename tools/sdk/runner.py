@@ -38,7 +38,8 @@ from logix_designer_sdk import (
 from logix_designer_sdk.exceptions import LogixSdkError
 from logix_designer_sdk.logging import OperationEvent
 
-OUT_ROOT = Path(r"C:\Users\zwood\ldsdk\out")
+# vm.sh copies this script to <workspace>\scripts\, so results go to <workspace>\out.
+OUT_ROOT = Path(__file__).resolve().parent.parent / "out"
 COLL = {
     "overwrite": ImportCollisionOptions.OVERWRITE_ON_COLL,
     "discard": ImportCollisionOptions.DISCARD_ON_COLL,
