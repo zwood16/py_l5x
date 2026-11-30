@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "py_l5x"
-version = "0.5.2"
+version = "0.5.3"
 description = "Parse Rockwell Automation L5X project files into a hierarchical Python object model."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -37,6 +37,8 @@ select = [
 
 [dependency-groups]
 dev = [
+    "mkdocstrings-python>=2.0.11",
     "pytest>=9.1.1",
     "ruff>=0.17.5",
+    "zensical>=0.1.4",
 ]
