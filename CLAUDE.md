@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-`py_l5x` parses Rockwell Studio 5000 Logix Designer `.L5X` exports (full projects and single-component exports) into a typed Python object model. It uses only the standard library (`xml.etree.ElementTree`) and has no runtime dependencies. It requires Python >= 3.12 (it uses PEP 695 generics such as `class XmlField[T]`). It is read-only today, but write-back is on the roadmap (see below). The README is the user-facing API reference; update it when public behavior changes.
+`py_l5x` parses Rockwell Studio 5000 Logix Designer `.L5X` exports (full projects and single-component exports) into a typed Python object model. It uses only the standard library (`xml.etree.ElementTree`) and has no runtime dependencies. It requires Python >= 3.12 (it uses PEP 695 generics such as `class XmlField[T]`). It is read-only today, but write-back is on the roadmap (see below). The user guide lives in `docs/` (a Zensical site, configured in `zensical.toml`; preview with `uv run zensical serve`), and the API reference pages are generated from docstrings. Update the relevant `docs/` page when public behavior changes. The README is only a short intro and quick start that links to the docs.
 
 ## Commands
 
