@@ -43,6 +43,7 @@ from py_l5x.parsers.schema import (
     insert_child,
     insert_child_at,
     new_cdata_element,
+    order_graphical,
     remove_child,
 )
 from py_l5x.parsers.sfc import (
@@ -51,7 +52,10 @@ from py_l5x.parsers.sfc import (
     _sfc_comments,
     _sfc_logic,
 )
-from py_l5x.parsers.utils import cdata_text
+from py_l5x.parsers.utils import cdata_text, replace_cdata_sections
+
+#: Routine type -> root element of its diagram content.
+GRAPHICAL_ROOTS = {"FBD": "FBDContent", "SFC": "SFCContent"}
 
 _ST_COMMENT_RE = re.compile(
     r"'(?:[^']|'')*'"
@@ -141,6 +145,45 @@ def build_st_line(text: str, number: int) -> ET.Element:
     line = new_cdata_element("Line", text)
     line.set("Number", str(number))
     return line
+
+
+def parse_graphical_content(type_: str, content: str, name: str = "") -> ET.Element:
+    """Parse and schema-order the XML of an FBD or SFC routine's diagram.
+
+    Children of each ``<Sheet>`` (FBD) or of ``<SFCContent>`` are put into
+    schema order; content already in order is left byte-identical.
+
+    Args:
+        type_: ``"FBD"`` or ``"SFC"``.
+        content: The ``<FBDContent>`` / ``<SFCContent>`` element as L5X text.
+        name: Routine name, used only in error messages.
+
+    Returns:
+        The parsed content element, with no tail.
+
+    Raises:
+        ValueError: If *type_* is not ``"FBD"``/``"SFC"``, the content is
+            empty or not well-formed XML, or its root does not match *type_*.
+    """
+    if type_ not in GRAPHICAL_ROOTS:
+        raise ValueError(
+            f"graphical routine type must be 'FBD' or 'SFC', not {type_!r}"
+        )
+    expected = GRAPHICAL_ROOTS[type_]
+    label = f"{type_} routine {name!r}" if name else f"{type_} routine"
+    if not content.strip():
+        raise ValueError(f"{label} needs content (the <{expected}> XML)")
+    try:
+        element = ET.fromstring(replace_cdata_sections(content.strip()))
+    except ET.ParseError as error:
+        raise ValueError(f"{label}: content is not well-formed XML: {error}") from error
+    if element.tag != expected:
+        raise ValueError(
+            f"{label}: content root must be <{expected}>, not <{element.tag}>"
+        )
+    element.tail = None
+    order_graphical(element)
+    return element
 
 
 class Rung(BaseElement):
@@ -302,6 +345,31 @@ class Routine(BaseElement):
             content = ET.Element(tag)
             insert_child(self._element, content)
         return content
+
+    def set_content(self, content: str) -> None:
+        """Replace an FBD or SFC routine's diagram.
+
+        The XML is parsed and its children are put into schema order. The
+        routine's name, description, position and main-routine setting are kept.
+        Nothing is changed if the content is rejected.
+
+        Args:
+            content: The ``<FBDContent>`` / ``<SFCContent>`` element as L5X text.
+
+        Raises:
+            TypeError: If this is not an FBD or SFC routine.
+            ValueError: If the content is empty, not well-formed XML, or its
+                root does not match the routine type.
+        """
+        if self.type_ not in GRAPHICAL_ROOTS:
+            raise TypeError(
+                f"routine {self.name!r} is type {self.type_!r}, not 'FBD' or 'SFC'"
+            )
+        new = parse_graphical_content(self.type_, content, self.name)
+        for tag in GRAPHICAL_ROOTS.values():
+            for old in self._element.findall(tag):
+                remove_child(self._element, old)
+        insert_child(self._element, new)
 
     @staticmethod
     def _renumber(content: ET.Element) -> None:
@@ -761,40 +829,66 @@ class RoutinesCollection(BaseCollection[Routine]):
         )
 
     def add(
-        self, name: str, type_: str = "RLL", *, description: str | None = None
+        self,
+        name: str,
+        type_: str = "RLL",
+        *,
+        description: str | None = None,
+        content: str | None = None,
     ) -> Routine:
-        """Create an empty routine at the end of ``<Routines>``.
+        """Create a routine at the end of ``<Routines>``.
 
         Creates ``<Routines>`` first if the parent has none. For an AOI parent
         only ``Logic``, ``Prescan``, ``Postscan`` and ``EnableInFalse`` are valid
         names. The AOI's ``Execute*`` flags are not touched: Studio keeps a
         routine even when its flag is false, and the flags are separate
-        attributes.
+        attributes. RLL and ST routines start empty; an FBD or SFC routine takes
+        its diagram from *content*, with children put into schema order.
+        Everything is validated before the project is changed.
 
         Args:
             name: The routine name (letters, digits, underscores; at most 40
                 characters; no consecutive or trailing underscores).
-            type_: ``"RLL"`` or ``"ST"``.
+            type_: ``"RLL"``, ``"ST"``, ``"FBD"`` or ``"SFC"``.
             description: Routine description.
+            content: The ``<FBDContent>`` / ``<SFCContent>`` XML text. Required
+                for FBD/SFC, not allowed for RLL/ST.
 
         Returns:
             The new routine.
 
         Raises:
-            ValueError: If *type_* is not ``"RLL"``/``"ST"``, or the name is
-                invalid, taken (ignoring case) or not allowed for an AOI.
+            ValueError: If *type_* is unsupported, the name is invalid, taken
+                (ignoring case) or not allowed for an AOI, *content* is missing
+                for FBD/SFC or given for RLL/ST, the content is malformed or
+                has the wrong root, or an SFC routine is added to an AOI.
         """
-        if type_ not in ("RLL", "ST"):
-            raise ValueError(f"routine type must be 'RLL' or 'ST', not {type_!r}")
+        if type_ not in ("RLL", "ST", *GRAPHICAL_ROOTS):
+            raise ValueError(
+                f"routine type must be 'RLL', 'ST', 'FBD' or 'SFC', not {type_!r}"
+            )
         self._check_new_name(name)
         if self._is_aoi() and name not in _AOI_ROUTINE_NAMES:
             raise ValueError(
                 f"AOI routine name must be one of {sorted(_AOI_ROUTINE_NAMES)}, "
                 f"not {name!r}"
             )
+        diagram: ET.Element | None = None
+        if type_ in GRAPHICAL_ROOTS:
+            if type_ == "SFC" and self._is_aoi():
+                raise ValueError(
+                    "Studio does not allow SFC routines in an add-on instruction"
+                )
+            if content is None:
+                raise ValueError(f"{type_} routine {name!r} needs content")
+            diagram = parse_graphical_content(type_, content, name)
+        elif content is not None:
+            raise ValueError(f"{type_} routine {name!r} cannot have content")
         element = ET.Element("Routine")
         element.set("Name", name)
         element.set("Type", type_)
+        if diagram is not None:
+            insert_child(element, diagram)
         # Studio exports an empty routine with no content child at all;
         # add_rung/set_st_lines create RLLContent/STContent on first use.
         routines = self._parent.find("Routines")

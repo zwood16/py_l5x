@@ -50,6 +50,39 @@ CHILD_ORDER: dict[str, tuple[str, ...]] = {
     "Program": ("Description", "Tags", "Routines"),
     "Routine": ("Description", "RLLContent", "FBDContent", "SFCContent", "STContent"),
     "Rung": ("Comment", "Text"),
+    "Sheet": (
+        "CustomProperties",
+        "Description",
+        "LanguageElements",
+        "IRef",
+        "ORef",
+        "ICon",
+        "OCon",
+        "Block",
+        "Function",
+        "AddOnInstruction",
+        "GSV",
+        "SSV",
+        "JSR",
+        "SBR",
+        "RET",
+        "Wire",
+        "FeedbackWire",
+        "TextBox",
+        "Attachment",
+    ),
+    "SFCContent": (
+        "CustomProperties",
+        "LanguageElements",
+        "Step",
+        "Transition",
+        "Branch",
+        "SbrRet",
+        "Stop",
+        "DirectedLink",
+        "TextBox",
+        "Attachment",
+    ),
     "Task": ("Description", "EventInfo", "ScheduledPrograms"),
     "Module": (
         "Description",
@@ -192,3 +225,60 @@ def remove_child(parent: ET.Element, child: ET.Element) -> None:
         previous = children[index - 1]
         if not (previous.tail or "").endswith("\n"):
             previous.tail = (previous.tail or "") + "\n"
+
+
+def sort_children(parent: ET.Element) -> bool:
+    """Stable-sort *parent*'s children into :data:`CHILD_ORDER` order, in place.
+
+    Children with tags not listed for the parent keep their relative order
+    after the listed ones. A parent already in order, or one whose tag is not
+    in :data:`CHILD_ORDER`, is left untouched. After a reorder, if the
+    parent's ``text`` and every child's ``tail`` are whitespace-only, each
+    child's ``tail`` becomes ``"\\n"`` (Studio's one-element-per-line layout).
+
+    Args:
+        parent: The element whose children are sorted.
+
+    Returns:
+        ``True`` when the order changed.
+    """
+    order = CHILD_ORDER.get(parent.tag)
+    if order is None:
+        return False
+    rank = {tag: i for i, tag in enumerate(order)}
+    children = list(parent)
+    ordered = sorted(children, key=lambda c: rank.get(c.tag, len(order)))
+    if ordered == children:
+        return False
+    plain = not (parent.text or "").strip() and all(
+        not (c.tail or "").strip() for c in children
+    )
+    for child in children:
+        parent.remove(child)
+    for child in ordered:
+        parent.append(child)
+        if plain:
+            child.tail = "\n"
+    return True
+
+
+def order_graphical(content: ET.Element) -> bool:
+    """Put an FBD or SFC diagram's children into schema order, in place.
+
+    Sorts the children of an ``<SFCContent>``, or of each ``<Sheet>`` of an
+    ``<FBDContent>``. Studio rejects out-of-order children
+    (``XMLSrv_E_ELEMENT_OUT_OF_ORDER``). Content already in order is not
+    touched.
+
+    Args:
+        content: An ``<FBDContent>`` or ``<SFCContent>`` element.
+
+    Returns:
+        ``True`` when anything was reordered.
+    """
+    if content.tag == "SFCContent":
+        return sort_children(content)
+    changed = False
+    for sheet in content.findall("Sheet"):
+        changed = sort_children(sheet) or changed
+    return changed

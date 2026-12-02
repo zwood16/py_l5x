@@ -149,9 +149,9 @@ class TestAddRoutine:
         assert "ExecutePrescan" not in project.aois["Aoi"]._element.attrib
 
     def test_bad_type(self, project: Project) -> None:
-        """Only RLL and ST are accepted."""
+        """Only RLL, ST, FBD and SFC are accepted."""
         with pytest.raises(ValueError, match="routine type"):
-            _routines(project).add("x", "FBD")
+            _routines(project).add("x", "XYZ")
 
     @pytest.mark.parametrize("name", ["main", "MAIN", "Main"])
     def test_duplicates(self, project: Project, name: str) -> None:
@@ -467,3 +467,81 @@ class TestStLines:
         with pytest.raises(TypeError):
             main.set_st_lines("a;")
         assert main._element.find("STContent") is None
+
+
+_FBD = '<FBDContent SheetSize="A">\n<Sheet Number="1"/>\n</FBDContent>'
+_SFC = '<SFCContent SheetSize="A">\n<Sheet Number="1"/>\n</SFCContent>'
+_FBD_BAD_ORDER = (
+    '<FBDContent SheetSize="A">\n<Sheet Number="1">\n'
+    '<Block ID="1" Type="ADD"/>\n<ORef ID="2" Operand="x"/>\n</Sheet>\n</FBDContent>'
+)
+
+
+class TestGraphicalRoutines:
+    """FBD/SFC routines through add() and set_content()."""
+
+    def test_add_fbd_orders_content(self, project: Project) -> None:
+        """An FBD routine is added with its sheet children in schema order."""
+        r = _routines(project).add("Fb", "FBD", description="d", content=_FBD_BAD_ORDER)
+        assert r.type_ == "FBD"
+        assert r.description == "d"
+        text = project.to_string()
+        assert text.index("<ORef") < text.index("<Block")
+        assert r.fbd is not None
+
+    def test_add_sfc(self, project: Project) -> None:
+        """An SFC routine can be added to a program."""
+        assert _routines(project).add("Sq", "SFC", content=_SFC).type_ == "SFC"
+
+    def test_add_requires_content(self, project: Project) -> None:
+        """FBD/SFC without content, and RLL with content, are rejected."""
+        before = project.to_string()
+        with pytest.raises(ValueError, match="needs content"):
+            _routines(project).add("Fb", "FBD")
+        with pytest.raises(ValueError, match="cannot have content"):
+            _routines(project).add("Rl", "RLL", content=_FBD)
+        assert project.to_string() == before
+
+    def test_add_bad_content_leaves_project(self, project: Project) -> None:
+        """Malformed XML or a wrong root changes nothing."""
+        before = project.to_string()
+        with pytest.raises(ValueError, match="well-formed"):
+            _routines(project).add("Fb", "FBD", content="<FBDContent>")
+        with pytest.raises(ValueError, match="root must be"):
+            _routines(project).add("Fb", "FBD", content=_SFC)
+        assert project.to_string() == before
+
+    def test_sfc_in_aoi_rejected(self, project: Project) -> None:
+        """Studio disallows SFC in an AOI; FBD is fine."""
+        before = project.to_string()
+        with pytest.raises(ValueError, match="SFC"):
+            project.aois["Aoi"].routines.add("Prescan", "SFC", content=_SFC)
+        assert project.to_string() == before
+        project.aois["Aoi"].routines.add("Prescan", "FBD", content=_FBD)
+
+    def test_set_content_replaces_keeps_description(self, project: Project) -> None:
+        """set_content swaps the diagram and keeps name, description, position."""
+        routines = _routines(project)
+        routines.add("Fb", "FBD", description="keep", content=_FBD)
+        routines.add("After")
+        r = routines["Fb"]
+        r.set_content(_FBD_BAD_ORDER)
+        assert r.description == "keep"
+        assert list(routines)[-2:] == ["Fb", "After"]
+        text = project.to_string()
+        assert text.count("<FBDContent") == 1
+        assert text.index("<ORef") < text.index("<Block")
+        assert text.index("<Description") < text.index("<FBDContent")
+
+    def test_set_content_errors(self, project: Project) -> None:
+        """Wrong type raises TypeError; bad XML leaves the routine unchanged."""
+        routines = _routines(project)
+        with pytest.raises(TypeError):
+            routines["Main"].set_content(_FBD)
+        routines.add("Fb", "FBD", content=_FBD)
+        before = project.to_string()
+        with pytest.raises(ValueError, match="well-formed"):
+            routines["Fb"].set_content("<FBDContent")
+        with pytest.raises(ValueError, match="root must be"):
+            routines["Fb"].set_content(_SFC)
+        assert project.to_string() == before

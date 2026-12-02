@@ -47,10 +47,15 @@ from py_l5x.build.specs import AOISpec, LocalTagSpec, ParameterSpec, RoutineSpec
 from py_l5x.parsers.atomic_types import ATOMIC_TYPES, default_radix
 from py_l5x.parsers.layout import default_data_element
 from py_l5x.parsers.names import validate_new_name
-from py_l5x.parsers.routine import _check_rung_text, build_rung, build_st_line
+from py_l5x.parsers.routine import (
+    GRAPHICAL_ROOTS,
+    _check_rung_text,
+    build_rung,
+    build_st_line,
+    parse_graphical_content,
+)
 from py_l5x.parsers.schema import new_cdata_element
 from py_l5x.parsers.tag import _find_value_root, _operand_sort_key, _TagOverrides
-from py_l5x.parsers.utils import replace_cdata_sections
 
 if TYPE_CHECKING:
     from py_l5x.parsers.aoi import AOIDefinition
@@ -58,7 +63,7 @@ if TYPE_CHECKING:
 
 #: Names an AOI's routines may have, in the order Studio writes them.
 ROUTINE_NAMES = ("EnableInFalse", "Logic", "Postscan", "Prescan")
-_GRAPHICAL_ROOTS = {"FBD": "FBDContent", "SFC": "SFCContent"}
+_GRAPHICAL_ROOTS = GRAPHICAL_ROOTS
 _RESERVED = ("enablein", "enableout")
 _USAGES = ("Input", "Output", "InOut")
 _ACCESS = ("Read/Write", "Read Only", "None")
@@ -503,32 +508,12 @@ def _parse_content(routine: RoutineSpec) -> ET.Element:
         routine: An FBD or SFC routine spec.
 
     Returns:
-        The ``<FBDContent>`` or ``<SFCContent>`` element, with no tail.
+        The ordered ``<FBDContent>`` or ``<SFCContent>`` element, no tail.
 
     Raises:
-        ValueError: If the content is empty, not well-formed XML, or its root
-            element does not match the routine type.
+        ValueError: See :func:`~py_l5x.parsers.routine.parse_graphical_content`.
     """
-    expected = _GRAPHICAL_ROOTS[routine.type_]
-    if not routine.content.strip():
-        raise ValueError(
-            f"{routine.type_} routine {routine.name!r} needs content "
-            f"(the <{expected}> XML)"
-        )
-    try:
-        element = ET.fromstring(replace_cdata_sections(routine.content.strip()))
-    except ET.ParseError as error:
-        raise ValueError(
-            f"{routine.type_} routine {routine.name!r}: content is not "
-            f"well-formed XML: {error}"
-        ) from error
-    if element.tag != expected:
-        raise ValueError(
-            f"{routine.type_} routine {routine.name!r}: content root must be "
-            f"<{expected}>, not <{element.tag}>"
-        )
-    element.tail = None
-    return element
+    return parse_graphical_content(routine.type_, routine.content, routine.name)
 
 
 def build_routine(routine: RoutineSpec) -> ET.Element:

@@ -175,6 +175,8 @@ that use new UDTs (A10 included it and worked; the case without it wasn't tested
 - Overwriting a program **replaces its routine list and resets tag values** to the file's data or defaults (R07). `Use="Update"` on the program, with `Use="Overwrite"` on the routine, changes one routine and keeps tag values (S05).
 - Whitespace and newlines inside rung text are normalized (R09).
 
+- FBD and SFC: children of a `<Sheet>` and of `<SFCContent>` must be in schema order, or the import fails with `XMLSrv_E_ELEMENT_OUT_OF_ORDER`; py_l5x puts them in order automatically (content already in order is left byte-identical). On import Studio renumbers FBD/SFC element IDs into document order and may reorder SFC `DirectedLink`s, so a written diagram's `as_text()` can differ from Studio's re-export in IDs and link order only.
+
 ### Logic validation
 | Problem | Result |
 |---|---|

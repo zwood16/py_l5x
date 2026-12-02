@@ -125,3 +125,18 @@ class TestRoundTripAndTemplating:
         operands = [b.get("Operand") for b in built.iter("Block")]
         assert operands == ["PIDE_77"]
         assert "PIDE_01" not in element_to_string(built)
+
+
+def test_parse_graphical_content_public() -> None:
+    """The public parser orders children and leaves in-order content alone."""
+    from py_l5x import parse_graphical_content
+
+    bad = (
+        '<FBDContent>\n<Sheet Number="1">\n<Block ID="1"/>\n<ORef ID="2"/>\n'
+        "</Sheet>\n</FBDContent>"
+    )
+    ordered = parse_graphical_content("FBD", bad)
+    assert [c.tag for c in ordered.find("Sheet")] == ["ORef", "Block"]
+    assert element_to_string(parse_graphical_content("FBD", FBD)) == FBD
+    with pytest.raises(ValueError, match="root must be"):
+        parse_graphical_content("SFC", FBD)

@@ -157,7 +157,7 @@ True
 
 ## FBD and SFC routines
 
-FBD and SFC routines are carried as XML: `RoutineSpec("Name", type_="FBD", content=...)` takes the routine's `<FBDContent>` (or `<SFCContent>`) element as L5X text, exactly as Studio writes it, and `Routine.to_spec()` fills it in verbatim. Programs accept RLL, ST, FBD and SFC routines. Because `content` is a plain string, it survives `to_dict()`/`from_dict()`, and `substitute()` renames tag names inside a diagram (see [Templating](templating.md)).
+FBD and SFC routines are carried as XML: `RoutineSpec("Name", type_="FBD", content=...)` takes the routine's `<FBDContent>` (or `<SFCContent>`) element as L5X text, exactly as Studio writes it, and `Routine.to_spec()` fills it in verbatim. Children of each FBD sheet and of SFC content are put into schema order automatically (Studio rejects out-of-order children); content already in order is unchanged. `parse_graphical_content(type_, content)` is the public parser that validates and orders a diagram. Programs accept RLL, ST, FBD and SFC routines. Because `content` is a plain string, it survives `to_dict()`/`from_dict()`, and `substitute()` renames tag names inside a diagram (see [Templating](templating.md)).
 
 !!! note
 
