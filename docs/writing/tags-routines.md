@@ -198,6 +198,17 @@ print(st)
 Routine('Calc', type='ST')
 ```
 
+FBD and SFC routines are added with `content`, the diagram's `<FBDContent>`/`<SFCContent>` XML text (required for these types, not allowed for RLL/ST). The content is validated before anything is inserted, and its children are put into schema order. SFC is rejected in an Add-On Instruction. `Routine.set_content()` replaces the diagram of an existing FBD/SFC routine, keeping its name, description and position:
+
+```python
+fbd = routines.add(
+    "Diagram",
+    "FBD",
+    content='<FBDContent SheetSize="A">\n<Sheet Number="1"/>\n</FBDContent>',
+)
+fbd.set_content('<FBDContent SheetSize="B">\n<Sheet Number="1"/>\n</FBDContent>')
+```
+
 Routines can be renamed, with the reference caveat described [above](#renaming-and-removing-tags):
 
 ```python

@@ -111,8 +111,7 @@ class MotionGroupParameters(BaseElement):
 
 
 class AxisParameters(BaseElement):
-    """``<AxisParameters>``, for ``AXIS_CIP_DRIVE`` (and related CIP axis)
-    type tags.
+    """``<AxisParameters>``, for ``AXIS_CIP_DRIVE`` (and related CIP axis) tags.
 
     Represents a single EtherNet/IP servo axis. This element carries well
     over a hundred drive/motor/loop-tuning attributes; only the most

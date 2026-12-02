@@ -1,4 +1,4 @@
-"""Component export: a standalone import file for a target and its context.
+r"""Component export: a standalone import file for a target and its context.
 
 ``export_component`` builds an in-memory :class:`~py_l5x.parsers.project.Project`
 shaped like Studio 5000's own component exports (``ContainsContext="true"``):
@@ -49,7 +49,7 @@ shaped like Studio 5000's own component exports (``ContainsContext="true"``):
   to an existing tag count (program scope first, then controller), so
   instruction, routine and label names drop out. Alias tags bring their
   target. Controller tags go under ``Tags``; program tags of a Routine or Rung
-  export under ``Programs/Program/Tags``. ``\\\\Program.Tag`` cross-program
+  export under ``Programs/Program/Tags``. ``\\Program.Tag`` cross-program
   references are ignored.
 - Modules (``Use="Reference"``) for module I/O tags (``Name:1:I...``) that the
   logic or aliases refer to.
@@ -134,11 +134,11 @@ _KINDS: dict[type, str] = {
 
 
 def referenced_names(text: str, st: bool = False) -> list[str]:
-    """Extract the base names of the operands in rung text or ST.
+    r"""Extract the base names of the operands in rung text or ST.
 
     String literals and (for ST) comments are skipped, as are names followed
     by ``(`` (instructions and calls), members after ``.``, numeric literals
-    and radix digits, and ``\\Program.Tag`` cross-program references.
+    and radix digits, and ``\Program.Tag`` cross-program references.
 
     Args:
         text: Rung text, or ST lines joined by newlines.
@@ -476,13 +476,13 @@ def _dependencies(element: ET.Element, resolver: _Resolver, aoi: bool) -> None:
 
 
 def _target_copy(element: ET.Element) -> ET.Element:
-    """Copy a loaded element for use as a target.
+    r"""Copy a loaded element for use as a target.
 
     Args:
         element: The loaded element.
 
     Returns:
-        A deep copy marked ``Use="Target"`` with a ``"\\n"`` tail.
+        A deep copy marked ``Use="Target"`` with a ``"\n"`` tail.
     """
     copy_ = copy.deepcopy(element)
     copy_.tail = "\n"
@@ -1160,13 +1160,13 @@ def _assemble(
 
 
 def _plain_copy(element: ET.Element) -> ET.Element:
-    """Copy a context tag without any ``Use`` attribute.
+    r"""Copy a context tag without any ``Use`` attribute.
 
     Args:
         element: The loaded ``<Tag>``.
 
     Returns:
-        The copy, with a ``"\\n"`` tail.
+        The copy, with a ``"\n"`` tail.
     """
     copy_ = copy.deepcopy(element)
     copy_.tail = "\n"

@@ -9,7 +9,9 @@ from py_l5x.parsers.schema import (
     CHILD_ORDER,
     insert_child,
     new_cdata_element,
+    order_graphical,
     remove_child,
+    sort_children,
 )
 from py_l5x.parsers.utils import CDATA_TAG
 
@@ -354,3 +356,48 @@ class TestInsertChild:
         """insert_child returns the child."""
         child = ET.Element("Text")
         assert insert_child(ET.Element("Rung"), child) is child
+
+
+_OUT_OF_ORDER_SHEET = (
+    '<FBDContent SheetSize="A">\n<Sheet Number="1">\n'
+    '<Block ID="1" Type="ADD"/>\n<ORef ID="2" Operand="x"/>\n'
+    '<IRef ID="3" Operand="y"/>\n</Sheet>\n</FBDContent>'
+)
+
+
+class TestOrderGraphical:
+    """sort_children and order_graphical."""
+
+    def test_sheet_reordered(self) -> None:
+        """A Block before ORef/IRef is moved after them, whitespace tidy."""
+        content = ET.fromstring(_OUT_OF_ORDER_SHEET)
+        assert order_graphical(content) is True
+        sheet = content.find("Sheet")
+        assert sheet is not None
+        assert _child_tags(sheet) == ["IRef", "ORef", "Block"]
+        assert all(c.tail == "\n" for c in sheet)
+
+    def test_in_order_untouched(self) -> None:
+        """Content in order is reported unchanged and not modified."""
+        text = (
+            '<SFCContent>\n<Step ID="0"/>\n<Transition ID="1"/>\n'
+            '<DirectedLink ID="2"/>\n</SFCContent>'
+        )
+        content = ET.fromstring(text)
+        before = [(c.tag, c.tail) for c in content]
+        assert order_graphical(content) is False
+        assert [(c.tag, c.tail) for c in content] == before
+
+    def test_sfc_reordered_and_unknown_last(self) -> None:
+        """SFC children sort by rank; unlisted tags keep order at the end."""
+        content = ET.fromstring(
+            "<SFCContent><DirectedLink/><Other1/><Step/><Other2/></SFCContent>"
+        )
+        assert sort_children(content) is True
+        assert _child_tags(content) == ["Step", "DirectedLink", "Other1", "Other2"]
+
+    def test_unknown_parent_noop(self) -> None:
+        """A parent without a CHILD_ORDER entry is not touched."""
+        parent = ET.fromstring("<Zzz><B/><A/></Zzz>")
+        assert sort_children(parent) is False
+        assert _child_tags(parent) == ["B", "A"]

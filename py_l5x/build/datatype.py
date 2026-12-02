@@ -1,7 +1,7 @@
-"""Build ``<DataType>`` elements from :class:`~py_l5x.build.specs.DataTypeSpec`.
+r"""Build ``<DataType>`` elements from :class:`~py_l5x.build.specs.DataTypeSpec`.
 
 The output matches Studio 5000 exports, whitespace included (an element with
-children has ``text`` ``"\\n"`` and every child ``tail`` ``"\\n"``; the root has
+children has ``text`` ``"\n"`` and every child ``tail`` ``"\n"``; the root has
 no ``tail``).
 
 Rules, taken from real exports:

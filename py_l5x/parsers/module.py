@@ -108,6 +108,7 @@ class Port(BaseElement):
         return parse_int(bus.get("Size", ""))
 
     def __repr__(self) -> str:
+        """Return ``Port(id, type)``."""
         return f"Port({self.id}, {self.type!r})"
 
 
@@ -210,7 +211,7 @@ class ModuleDataTag(BaseElement):
 
     @property
     def data(self) -> TagNode | None:
-        """Root value-tree node parsed from ``Data Format=\"Decorated\"``."""
+        r"""Root value-tree node parsed from ``Data Format="Decorated"``."""
         decorated = self._element.find("Data[@Format='Decorated']")
         if decorated is None:
             return None
@@ -257,11 +258,11 @@ class ConfigTag(ModuleDataTag):
 
     @property
     def data(self) -> TagNode | None:
-        """Root value-tree node for config data.
+        r"""Root value-tree node for config data.
 
         Generic ethernet module config payloads are often wrapped as:
 
-        ``Structure -> ArrayMember(Name=\"Data\")``
+        ``Structure -> ArrayMember(Name="Data")``
 
         For that shape, expose the ``Data`` array as the logical root.
         """
@@ -275,6 +276,7 @@ class ConfigTag(ModuleDataTag):
         return node
 
     def __repr__(self) -> str:
+        """Return a summary of the external access and config size."""
         return (
             "ConfigTag("
             f"ExternalAccess={self.external_access!r}, "
@@ -287,6 +289,7 @@ class InputTag(ModuleDataTag):
     """``<InputTag>`` under a module ``<Connection>`` element."""
 
     def __repr__(self) -> str:
+        """Return a summary of the external access."""
         return f"InputTag(ExternalAccess={self.external_access!r})"
 
 
@@ -294,6 +297,7 @@ class OutputTag(ModuleDataTag):
     """``<OutputTag>`` under a module ``<Connection>`` element."""
 
     def __repr__(self) -> str:
+        """Return a summary of the external access."""
         return f"OutputTag(ExternalAccess={self.external_access!r})"
 
 

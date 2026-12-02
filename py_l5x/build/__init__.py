@@ -17,6 +17,7 @@ from py_l5x.build.specs import (
 )
 from py_l5x.build.tag import build_tag
 from py_l5x.build.template import stamp, substitute
+from py_l5x.parsers.routine import parse_graphical_content
 
 __all__ = [
     "AOISpec",
@@ -35,6 +36,7 @@ __all__ = [
     "build_tag",
     "ProtectedContentWarning",
     "export_component",
+    "parse_graphical_content",
     "stamp",
     "substitute",
 ]

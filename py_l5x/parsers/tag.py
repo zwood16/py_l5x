@@ -2293,6 +2293,7 @@ class ProduceInfo(BaseElement):
     )
 
     def __repr__(self) -> str:
+        """Return a summary of the produce count."""
         return f"ProduceInfo(produce_count={self.produce_count!r})"
 
 
@@ -2316,6 +2317,7 @@ class ConsumeInfo(BaseElement):
     )
 
     def __repr__(self) -> str:
+        """Return a summary of the producer and remote tag."""
         return (
             f"ConsumeInfo(producer={self.producer!r}, remote_tag={self.remote_tag!r})"
         )
@@ -3035,8 +3037,7 @@ class _SpecialDataTag(Tag):
 
     @property
     def special_data_attributes(self) -> dict[str, str] | None:
-        """Fallback attributes for tag data types py_l5x doesn't dedicate a
-        typed wrapper to.
+        """Fallback attributes for data types without a typed wrapper.
 
         Reads the attributes directly on this tag's non-value ``<Data>``
         element (see :attr:`special_data_format`) -- typically just
@@ -3082,8 +3083,7 @@ class AxisTag(_SpecialDataTag):
 
     @property
     def axis_parameters(self) -> AxisParameters | None:
-        """``AxisParameters``, for ``AXIS_CIP_DRIVE`` (and other Axis-family,
-        e.g. ``AXIS_CIP_DRIVE_SAFETY``) type tags.
+        """``AxisParameters``, for ``AXIS_CIP_DRIVE`` and other Axis-family tags.
 
         Represents a single EtherNet/IP servo axis.
 

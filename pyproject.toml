@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "py_l5x"
-version = "0.5.3"
+version = "0.6.0"
 description = "Parse Rockwell Automation L5X project files into a hierarchical Python object model."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -28,12 +28,17 @@ select = [
     "UP",  # pyupgrade (suggests modern syntax upgrades)
     "B",   # flake8-bugbear (catches common bugs and gotchas)
     "SIM", # flake8-simplify (suggests cleaner, more elegant code)
+    "D",   # pydocstyle (docstrings, for generated API docs)
 ]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 # SDK harness: experiment scripts with long XML one-liners; rt_writer.load is
 # re-exported for gen.py.
-"tools/**" = ["E501", "E731", "E741", "F401", "F841"]
+"tools/**" = ["D", "E501", "E731", "E741", "F401", "F841"]
+"tests/**" = ["D"]
 
 [dependency-groups]
 dev = [

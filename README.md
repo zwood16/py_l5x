@@ -10,16 +10,37 @@ Studio 5000 versions up to v38 supported. Version below v30 are untested but sho
 
 ## Installation
 
-Releases starting v0.5.2 (November 2026) are now published to Pypi and can be installed wiht `pip`, `uv`, etc.
+Releases starting v0.5.2 (November 2026) are now published to PyPI and can be installed with `pip`, `uv`, etc.
 
 ```bash
-pip install py_l5
+pip install py_l5x
 ```
 
 or
 
 ```bash
-uv add py_l5
+uv add py_l5x
+```
+
+### Updating
+
+With pip:
+
+```bash
+pip install --upgrade py_l5x
+```
+
+In a uv project:
+
+```bash
+uv lock --upgrade-package py-l5x
+uv sync
+```
+
+or in one step:
+
+```bash
+uv add py_l5x --upgrade-package py-l5x
 ```
 
 ## Quick start
@@ -96,7 +117,7 @@ The full documentation is at **[zwood16.github.io/py_l5x](https://zwood16.github
 - [Development](https://zwood16.github.io/py_l5x/development/): building from source, running the tests, and building the docs
 
 
-A full local copy of the docuemnts can be served from this repository by running:
+A full local copy of the documents can be served from this repository by running:
 ```bash
 uv run zensical serve
 ```
