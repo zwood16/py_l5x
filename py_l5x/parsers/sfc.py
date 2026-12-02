@@ -176,10 +176,10 @@ class SFCAction(BaseElement):
 
     @property
     def body_text(self) -> str:
-        """The action's structured text as one string.
+        r"""The action's structured text as one string.
 
         Returns:
-            The body lines joined with ``"\\n"``.
+            The body lines joined with ``"\n"``.
         """
         return "\n".join(self.body)
 
@@ -226,10 +226,10 @@ class SFCTransition(DiagramElement):
 
     @property
     def condition_text(self) -> str:
-        """The transition condition as one string.
+        r"""The transition condition as one string.
 
         Returns:
-            The condition lines joined with ``"\\n"``.
+            The condition lines joined with ``"\n"``.
         """
         return "\n".join(self.condition)
 
@@ -420,10 +420,10 @@ class SFCStBlock(NamedTuple):
 
     @property
     def text(self) -> str:
-        """The block as one string.
+        r"""The block as one string.
 
         Returns:
-            The lines joined with ``"\\n"``.
+            The lines joined with ``"\n"``.
         """
         return "\n".join(self.lines)
 

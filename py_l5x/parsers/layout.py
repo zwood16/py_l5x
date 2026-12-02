@@ -1,4 +1,4 @@
-"""Default value trees for data types.
+r"""Default value trees for data types.
 
 Builds the ``Decorated`` (or ``String``) data Studio 5000 holds for a freshly
 created tag of any data type, so a tag created without ``<Data>`` can be given
@@ -29,7 +29,7 @@ Layout rules, taken from Studio's own exports:
   element indexes are row-major.
 
 Whitespace follows what the reader produces from Studio files: an element
-with children has ``text`` ``"\\n"`` and every child has ``tail`` ``"\\n"``.
+with children has ``text`` ``"\n"`` and every child has ``tail`` ``"\n"``.
 The top element returned has no ``tail``.
 
 Types without a decorated layout (``MESSAGE``, ``AXIS_*``, ``MOTION_GROUP``,

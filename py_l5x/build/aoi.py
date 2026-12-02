@@ -1,7 +1,7 @@
-"""Build ``<AddOnInstructionDefinition>`` elements from an :class:`AOISpec`.
+r"""Build ``<AddOnInstructionDefinition>`` elements from an :class:`AOISpec`.
 
 The output matches Studio 5000 exports (whitespace included: an element with
-children has ``text`` ``"\\n"`` and every child ``tail`` ``"\\n"``; the root has
+children has ``text`` ``"\n"`` and every child ``tail`` ``"\n"``; the root has
 no ``tail``). Rules, taken from real exports and from Studio's own re-exports
 of imported AOIs:
 

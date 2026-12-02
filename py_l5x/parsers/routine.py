@@ -1,9 +1,9 @@
-"""Routine logic parsing shared by Programs and AOI definitions.
+r"""Routine logic parsing shared by Programs and AOI definitions.
 
 This module parses ``<Routine>`` elements and their logic bodies:
 
-- Ladder routines (``Type=\"RLL\"``) via ``RLLContent/Rung``.
-- Structured Text routines (``Type=\"ST\"``) via ``STContent/Line``.
+- Ladder routines (``Type="RLL"``) via ``RLLContent/Rung``.
+- Structured Text routines (``Type="ST"``) via ``STContent/Line``.
 - Function Block Diagram (``FBD``) and Sequential Function Chart (``SFC``)
   routines via :attr:`Routine.fbd` / :attr:`Routine.sfc`, read-only views from
   :mod:`py_l5x.parsers.fbd` and :mod:`py_l5x.parsers.sfc`. Their
@@ -435,14 +435,14 @@ class Routine(BaseElement):
         self._renumber(content)
 
     def set_st_lines(self, lines: str | Sequence[str]) -> None:
-        """Replace the routine's structured text.
+        r"""Replace the routine's structured text.
 
         Each line becomes a ``<Line Number="i">`` with CDATA text, numbered
         from 0; leading indentation is kept and an empty line becomes empty
         CDATA.
 
         Args:
-            lines: A string, split on ``"\\n"`` (``"\\r\\n"`` and ``"\\r"`` are
+            lines: A string, split on ``"\n"`` (``"\r\n"`` and ``"\r"`` are
                 normalized first; an empty string means no lines), or a sequence
                 of single lines.
 

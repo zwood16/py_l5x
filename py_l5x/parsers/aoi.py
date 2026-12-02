@@ -796,8 +796,7 @@ class CallSite(NamedTuple):
 
 
 def _mask(text: str, st: bool) -> str:
-    """Blank out string literals (and ST comments) so calls inside them are
-    ignored.
+    """Blank out string literals (and ST comments) so calls inside them are ignored.
 
     Args:
         text: Rung text or joined ST lines.
@@ -1567,6 +1566,12 @@ class AOIParametersCollection(BaseCollection[AOIParameter]):
     def __init__(
         self, aoi_element: ET.Element, type_registry: TypeRegistry | None = None
     ) -> None:
+        """Wrap the parameters of an AOI definition.
+
+        Args:
+            aoi_element: The ``<AddOnInstructionDefinition>`` element.
+            type_registry: Shared type registry passed to each parameter.
+        """
         super().__init__(
             aoi_element,
             "Parameters/Parameter",

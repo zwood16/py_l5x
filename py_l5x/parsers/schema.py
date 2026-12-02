@@ -1,11 +1,11 @@
-"""Child element ordering for L5X documents.
+r"""Child element ordering for L5X documents.
 
 Studio 5000 rejects an import when child elements appear out of schema order
 (``XMLSrv_E_ELEMENT_OUT_OF_ORDER``). :data:`CHILD_ORDER` lists the child
 order per parent tag (taken from real Studio v37 exports) and
 :func:`insert_child` places a new child accordingly while keeping Studio's
-one-element-per-line whitespace layout: the parent's ``text`` is ``"\\n"``
-and every child's ``tail`` is ``"\\n"``.
+one-element-per-line whitespace layout: the parent's ``text`` is ``"\n"``
+and every child's ``tail`` is ``"\n"``.
 
 Parents or children missing from :data:`CHILD_ORDER` are never an error; new
 children of unknown kinds are simply appended.
@@ -118,10 +118,10 @@ _MULTI_FORMAT_TAGS = frozenset({"Data", "DefaultData"})
 
 
 def new_cdata_element(tag: str, text: str) -> ET.Element:
-    """Build an element holding one CDATA section, shaped like a loaded file.
+    r"""Build an element holding one CDATA section, shaped like a loaded file.
 
-    The result is ``<tag>\\n<CDataContent>text</CDataContent>\\n</tag>``: the
-    element's ``text`` and the CDATA child's ``tail`` are both ``"\\n"``. The
+    The result is ``<tag>\n<CDataContent>text</CDataContent>\n</tag>``: the
+    element's ``text`` and the CDATA child's ``tail`` are both ``"\n"``. The
     element's own ``tail`` is left unset; :func:`insert_child` assigns it.
 
     Args:
@@ -140,7 +140,7 @@ def new_cdata_element(tag: str, text: str) -> ET.Element:
 
 
 def insert_child(parent: ET.Element, child: ET.Element) -> ET.Element:
-    """Insert *child* into *parent* at its schema position.
+    r"""Insert *child* into *parent* at its schema position.
 
     The child goes before the first existing child with a greater rank, or
     is appended when there is none, when the parent tag is not in
@@ -150,7 +150,7 @@ def insert_child(parent: ET.Element, child: ET.Element) -> ET.Element:
     slot; any other format goes after the existing ones.
 
     Whitespace is kept in Studio's layout: the child's ``tail`` becomes
-    ``"\\n"``, an empty parent ``text`` becomes ``"\\n"``, and the preceding
+    ``"\n"``, an empty parent ``text`` becomes ``"\n"``, and the preceding
     sibling's ``tail`` (or the parent's ``text``) is made to end with a
     newline so no two elements share a line.
 
@@ -177,10 +177,10 @@ def insert_child(parent: ET.Element, child: ET.Element) -> ET.Element:
 
 
 def insert_child_at(parent: ET.Element, index: int, child: ET.Element) -> ET.Element:
-    """Insert *child* at *index*, keeping Studio's one-element-per-line layout.
+    r"""Insert *child* at *index*, keeping Studio's one-element-per-line layout.
 
-    The child's ``tail`` becomes ``"\\n"``, an empty parent ``text`` becomes
-    ``"\\n"``, and the preceding sibling's ``tail`` (or the parent's ``text``)
+    The child's ``tail`` becomes ``"\n"``, an empty parent ``text`` becomes
+    ``"\n"``, and the preceding sibling's ``tail`` (or the parent's ``text``)
     is made to end with a newline so no two elements share a line.
 
     Args:
@@ -228,13 +228,13 @@ def remove_child(parent: ET.Element, child: ET.Element) -> None:
 
 
 def sort_children(parent: ET.Element) -> bool:
-    """Stable-sort *parent*'s children into :data:`CHILD_ORDER` order, in place.
+    r"""Stable-sort *parent*'s children into :data:`CHILD_ORDER` order, in place.
 
     Children with tags not listed for the parent keep their relative order
     after the listed ones. A parent already in order, or one whose tag is not
     in :data:`CHILD_ORDER`, is left untouched. After a reorder, if the
     parent's ``text`` and every child's ``tail`` are whitespace-only, each
-    child's ``tail`` becomes ``"\\n"`` (Studio's one-element-per-line layout).
+    child's ``tail`` becomes ``"\n"`` (Studio's one-element-per-line layout).
 
     Args:
         parent: The element whose children are sorted.
