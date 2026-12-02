@@ -117,7 +117,7 @@ The full documentation is at **[zwood16.github.io/py_l5x](https://zwood16.github
 - [Development](https://zwood16.github.io/py_l5x/development/): building from source, running the tests, and building the docs
 
 
-A full local copy of the docuemnts can be served from this repository by running:
+A full local copy of the documents can be served from this repository by running:
 ```bash
 uv run zensical serve
 ```
