@@ -92,11 +92,11 @@ def load(file_path: str) -> Project:
 
 
 def loads(text: str) -> Project:
-    """Parse L5X text and return a hierarchical ``Project`` object.
+    r"""Parse L5X text and return a hierarchical ``Project`` object.
 
     Behaves like :func:`load` but takes the document text instead of a path.
     A leading byte order mark is stripped and line endings are normalized
-    to ``"\\n"`` so results match file loading.
+    to ``"\n"`` so results match file loading.
 
     Args:
         text: The L5X document text.

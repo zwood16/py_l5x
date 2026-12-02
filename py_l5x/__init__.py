@@ -24,6 +24,7 @@ from py_l5x.build import (
     build_program,
     build_tag,
     export_component,
+    parse_graphical_content,
     stamp,
     substitute,
 )
@@ -232,6 +233,7 @@ __all__ = [
     "build_program",
     "build_tag",
     "export_component",
+    "parse_graphical_content",
     "stamp",
     "substitute",
     "load",

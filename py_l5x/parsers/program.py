@@ -459,10 +459,10 @@ class ProgramsCollection(BaseCollection[Program]):
         remove_child(programs, element)
 
     def rename(self, old: str, new: str) -> Program:
-        """Rename a program, updating its ``ScheduledProgram`` entries.
+        r"""Rename a program, updating its ``ScheduledProgram`` entries.
 
         References to the program's tags from other programs in logic
-        (``\\Program.Tag`` style) are **not** rewritten.
+        (``\Program.Tag`` style) are **not** rewritten.
 
         Args:
             old: The current name.

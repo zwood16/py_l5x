@@ -106,13 +106,13 @@ def element_to_string(element: ET.Element, *, newline: str = "\n") -> str:
 
 
 def to_string(root: ET.Element, *, newline: str = "\r\n") -> str:
-    """Serialize an element tree to full L5X document text.
+    r"""Serialize an element tree to full L5X document text.
 
     The input tree is not modified.
 
     Args:
         root: The ``<RSLogix5000Content>`` root element.
-        newline: Line ending used in the output. Every ``"\\n"`` becomes
+        newline: Line ending used in the output. Every ``"\n"`` becomes
             this string.
 
     Returns:

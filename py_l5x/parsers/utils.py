@@ -74,7 +74,7 @@ def parse_int(value: str | None) -> int | None:
 
 
 def cdata_text(element: ET.Element | None, strip: bool | str = True) -> str:
-    """Return the text of an element, preferring its CDATA child.
+    r"""Return the text of an element, preferring its CDATA child.
 
     A ``<![CDATA[...]]>`` section is stored as a :data:`CDATA_TAG` child
     element. When that child exists and has non-empty text it is used;
@@ -85,7 +85,7 @@ def cdata_text(element: ET.Element | None, strip: bool | str = True) -> str:
         strip: How to trim the result. ``True`` (default) removes all
             surrounding whitespace via :meth:`str.strip`. ``False`` returns the
             text unchanged. A string removes only those characters, e.g.
-            ``"\\r\\n"`` drops XML-formatting newlines while preserving
+            ``"\r\n"`` drops XML-formatting newlines while preserving
             leading indentation (used for structured text lines).
 
     Returns:
